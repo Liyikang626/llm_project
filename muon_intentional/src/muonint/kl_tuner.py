@@ -36,16 +36,34 @@ import torch.nn.functional as F
 from .optim import zeropower_via_newtonschulz5
 
 
-def muon_directions(opt) -> Dict[int, torch.Tensor]:
-    """Unit Muon direction for every matrix with a momentum buffer."""
+def muon_directions(opt, use_current_grad: bool = True) -> Dict[int, torch.Tensor]:
+    """The Muon direction the optimizer is *about to* apply.
+
+    Must replicate MuonIntentional.step() exactly:
+
+        buf_new = momentum * buf + grad
+        use     = grad + momentum * buf_new      (Nesterov)   else buf_new
+        D       = polar(use) * sqrt(max(1, m/n))
+
+    Using only `polar(buf)` (i.e. dropping the current gradient and Nesterov)
+    yields a direction with cosine ~0.5 to the one actually applied, which makes
+    the calibrated KL meaningless.  Call this *after* backward(), before step().
+    """
     out = {}
     if not hasattr(opt, "param_groups") or not opt.param_groups:
         return out
+    beta = opt.param_groups[0]["momentum"]
+    nesterov = getattr(opt, "nesterov", True)
     for p in list(opt.param_groups[0]["params"]):
         buf = opt.state.get(p, {}).get("momentum_buffer")
         if buf is None:
             continue
-        D = zeropower_via_newtonschulz5(buf, steps=5)
+        if use_current_grad and p.grad is not None:
+            new_buf = buf.mul(beta).add(p.grad)          # out-of-place
+            use = p.grad.add(new_buf, alpha=beta) if nesterov else new_buf
+        else:
+            use = buf
+        D = zeropower_via_newtonschulz5(use, steps=5)
         m, n = p.shape
         out[id(p)] = D * math.sqrt(max(1.0, m / n))
     return out

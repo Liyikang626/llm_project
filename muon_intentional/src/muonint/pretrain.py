@@ -64,6 +64,7 @@ class RunConfig:
     kl_probe_seqs: int = 2         # probe batch = kl_probe_seqs * seq_len tokens
     kl_eps: float = 1e-3           # per-step KL budget (nats/token), total
     kl_check_every: int = 0        # 0 = off; else measure the joint-update KL
+    monitor_every: int = 20        # 每 N 步测一次"真实 KL"；0 = 关闭
 
     @property
     def steps(self) -> int:
@@ -163,44 +164,31 @@ def run(cfg: RunConfig, device="cuda", verbose=True) -> Dict:
     kl_diag = {}
     kl_diag_nominal = {}
     kl_best_sched = -1.0
+    mon = []                      # 逐步监控记录（比 history 更细）
     for step in range(total):
         cur_lr = lr_at(step, total, cfg.lr, cfg.warmup_frac, cfg.lr_schedule)
+        sched = cur_lr / max(cfg.lr, 1e-12)
+        mon_do = cfg.monitor_every > 0 and step % cfg.monitor_every == 0
         if isinstance(opt, MuonIntentional):
             opt.param_groups[0]["lr"] = cur_lr
         else:
             opt.param_groups[0]["lr"] = cur_lr
 
-        # the Muon direction is the momentum buffer, which only exists once a
-        # step has been taken -- so step 0 cannot measure.  Measuring at step 1
-        # gives the rule its first real values.
-        if is_kl and (step % cfg.kl_every == 0 or step == 1):
-            # eps follows the same schedule as a tuned lr would, so the arm is
-            # comparable to Muon at the same point in training.
-            sched = cur_lr / max(cfg.lr, 1e-12)
-            alphas, kdiag = measure_step_sizes(
-                model, opt, probe_x, eps=cfg.kl_eps * sched,
-                layerwise=kl_layerwise, probe_eta=1e-2)
-            opt.set_external_alphas(alphas)
-            kl_diag = kdiag
-            # Report the step size at nominal budget (sched = 1).  The last
-            # measurement happens after the cosine schedule has decayed eps to
-            # ~0, so its eta is meaningless -- keep the one at peak schedule.
-            # step 0 has no momentum buffer yet, so it yields {"status":
-            # "no_momentum"} -- and its sched is exactly 1.0, which would
-            # otherwise shadow every later (valid) measurement.
-            if (kdiag.get("eta_med") or kdiag.get("eta")) and sched > kl_best_sched:
-                kl_best_sched = sched
-                kl_diag_nominal = dict(kdiag)
-
         x, y = batcher.train_batch(device)
         opt.zero_grad(set_to_none=True)
         with autocast(device):
-            _, loss = model(x, y, capture=capture)
+            logits, loss = model(x, y, capture=capture)
+        if mon_do:
+            # 复用这一步的前向结果，取前 n 条序列作为 KL 的"更新前"分布。
+            # 用训练 batch 本身而不是 probe 批，测的才是这一步真正造成的 KL。
+            _n = max(1, min(cfg.kl_probe_seqs, logits.shape[0]))
+            _mon_x = x[:_n]
+            _lp_before = F.log_softmax(logits[:_n].detach().float(), dim=-1)
         if not torch.isfinite(loss):
             # Diverged. Stop immediately instead of burning the token budget,
             # and record it as "diverged" so a re-run is not skipped.
             res = dict(status="diverged", diverged_at_step=step,
-                       cfg=asdict(cfg), history=hist,
+                       cfg=asdict(cfg), history=hist, monitor=mon,
                        last_kl_diag=kl_diag_at_nominal(kl_diag_nominal, kl_best_sched))
             with open(out_path, "w") as f:
                 json.dump(res, f, indent=1)
@@ -214,16 +202,61 @@ def run(cfg: RunConfig, device="cuda", verbose=True) -> Dict:
                                       if p.grad is not None), torch.zeros((), device=device))))
         if not math.isfinite(gnorm):
             res = dict(status="diverged", diverged_at_step=step, reason="nonfinite_grad",
-                       cfg=asdict(cfg), history=hist,
+                       cfg=asdict(cfg), history=hist, monitor=mon,
                        last_kl_diag=kl_diag_at_nominal(kl_diag_nominal, kl_best_sched))
             with open(out_path, "w") as f:
                 json.dump(res, f, indent=1)
             if verbose:
                 print(f"[DIVERGED] {cfg.tag} at step {step} (non-finite gradient)")
             return res
+        # 测量必须放在 backward() 之后：Muon 方向 = polar(grad + β·(β·buf + grad))，
+        # 缺了当前梯度就不再是真正要应用的方向（实测余弦只有 0.53）。
+        if is_kl and (step % cfg.kl_every == 0 or step == 1):
+            # eps follows the same schedule as a tuned lr would, so the arm is
+            # comparable to Muon at the same point in training.
+            alphas, kdiag = measure_step_sizes(
+                model, opt, probe_x, eps=cfg.kl_eps * sched,
+                layerwise=kl_layerwise, probe_eta=1e-2)
+            opt.set_external_alphas(alphas)
+            kl_diag = kdiag
+            # Report the step size at nominal budget (sched = 1).  The last
+            # measurement happens after the cosine schedule has decayed eps to
+            # ~0, so its eta is meaningless -- keep the one at peak schedule.
+            if (kdiag.get("eta_med") or kdiag.get("eta")) and sched > kl_best_sched:
+                kl_best_sched = sched
+                kl_diag_nominal = dict(kdiag)
+
         if capture:
             opt.set_layer_inputs(model.layer_inputs)
         opt.step()
+
+        if mon_do:
+            with torch.no_grad():
+                with autocast(device):
+                    _z = model(_mon_x, targets=None, capture=False)[0]
+            _lp_after = F.log_softmax(_z.float(), dim=-1)
+            _kl = float((_lp_before.exp() * (_lp_before - _lp_after)).sum(-1).mean())
+            del _lp_before, _lp_after, _z
+
+        # ---- 逐步监控：与 log_every 解耦 ----
+        # 轻量字段（lr / grad_norm / alpha）每 monitor_every 步记一次；
+        # kl_realized 只在 mon_do（且需要一次额外的小前向）时才有。
+        if cfg.monitor_every > 0 and step % cfg.monitor_every == 0:
+            _e = dict(step=step, tokens=step * cfg.batch_size * cfg.seq_len,
+                      lr=cur_lr, grad_norm=gnorm)
+            if getattr(opt, "stats", None) and opt.stats.alpha:
+                _a = torch.tensor(list(opt.stats.alpha.values()))
+                _e["alpha_med"] = float(_a.median())
+                _e["alpha_spread"] = float(_a.max() / (_a.min() + 1e-12))
+            if mon_do:
+                _e["kl_realized"] = _kl
+                if is_kl:
+                    _t = cfg.kl_eps * sched
+                    _e["kl_target"] = _t
+                    if _t > 0:
+                        _e["kl_ratio"] = _kl / _t
+                        _e["kl_rel_dev"] = (_kl - _t) / _t
+            mon.append(_e)
 
         if step % cfg.log_every == 0:
             rec = dict(step=step, loss=float(loss.item()), lr=cur_lr, grad_norm=gnorm,
@@ -259,6 +292,7 @@ def run(cfg: RunConfig, device="cuda", verbose=True) -> Dict:
 
     wall = time.time() - t0
     result = dict(status="done", cfg=asdict(cfg), num_params=nparam,
+                  monitor=mon,
                   last_kl_diag=kl_diag_at_nominal(kl_diag_nominal, kl_best_sched),
                   final_val_loss=hist[-1]["val_loss"], wall_sec=wall,
                   tokens_per_sec=(total * cfg.batch_size * cfg.seq_len) / wall,
