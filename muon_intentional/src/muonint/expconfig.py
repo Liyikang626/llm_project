@@ -13,7 +13,7 @@ ROOT = "/home/15Cu2Plus/muon_intentional"
 DATA = os.path.join(ROOT, "data", "climbmix_400m.u16")
 
 ARMS = ["adamw", "muon", "orscale", "intent_act",
-        "intent_kl_global", "intent_kl_layer"]
+        "intent_kl_global", "intent_kl_layer", "intent_kl_global_all"]
 
 ARM_LABEL = {
     "adamw": "AdamW（参照锚点）",
@@ -22,18 +22,20 @@ ARM_LABEL = {
     "intent_act": "逐层 Activation 控制",
     "intent_kl_global": "全局 Logit-KL 控制",
     "intent_kl_layer": "逐层 Logit-KL 控制（本方案）",
+    "intent_kl_global_all": "全局 Logit-KL（含 AdamW 统一校准）",
 }
 
 # 图内文字用英文：集群没有 CJK 字体
 ARM_SHORT = {
     "adamw": "AdamW", "muon": "Muon", "orscale": "Muon+OrScale",
     "intent_act": "Act-wise", "intent_kl_global": "KL-global",
-    "intent_kl_layer": "KL-layer",
+    "intent_kl_layer": "KL-layer", "intent_kl_global_all": "KL-global-all",
 }
 
 SWEEP_PARAM = {
     "adamw": "lr", "muon": "lr", "orscale": "lr", "intent_act": "lr",
     "intent_kl_global": "kl_eps", "intent_kl_layer": "kl_eps",
+    "intent_kl_global_all": "kl_eps",
 }
 
 # ε 的范围必须让换算出的实际 η 覆盖 Muon 的 lr 区间，间距取 √4 = 2 倍 η。
@@ -44,6 +46,7 @@ SWEEP = {
     "intent_act": [0.005, 0.01, 0.02, 0.04],
     "intent_kl_global": [3e-5, 1.25e-4, 5e-4, 2e-3, 8e-3, 3e-2],
     "intent_kl_layer": [3e-5, 1.25e-4, 5e-4, 2e-3, 8e-3, 3e-2],
+    "intent_kl_global_all": [3e-5, 1.25e-4, 5e-4, 2e-3, 8e-3, 3e-2],
 }
 
 _BASE_P = dict(

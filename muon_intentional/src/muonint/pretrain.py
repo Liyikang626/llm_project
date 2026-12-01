@@ -33,6 +33,9 @@ def kl_diag_at_nominal(diag: dict, sched: float) -> dict:
     return out
 
 
+KL_RULE_VERSION = 2
+
+
 @dataclass
 class RunConfig:
     name: str = "muon"
@@ -78,7 +81,12 @@ class RunConfig:
         keys = ("name", "opt_mode", "lr", "kl_eps", "n_layer", "n_head", "d_model",
                 "batch_size", "tokens", "seed", "seq_len", "adam_lr", "weight_decay",
                 "n_sub", "kl_every")
-        return "_".join(f"{k}={getattr(self, k)}" for k in keys)
+        tag = "_".join(f"{k}={getattr(self, k)}" for k in keys)
+        # KL 臂的校准行为在 klv2 中改过（方向修复 + 可选包含 AdamW），
+        # 旧缓存不可复用；只给 KL 臂加版本号，其它臂不受影响。
+        if self.opt_mode.startswith("intent_kl"):
+            tag += f"_klv={KL_RULE_VERSION}"
+        return tag
 
 
 def lr_at(step: int, total: int, base: float, warmup_frac: float, schedule: str) -> float:
@@ -137,7 +145,9 @@ def run(cfg: RunConfig, device="cuda", verbose=True) -> Dict:
     nparam = model.num_params()
     batcher = TokenBatcher(cfg.data_path, cfg.batch_size, cfg.seq_len, seed=cfg.seed)
 
-    is_kl = cfg.opt_mode in ("intent_kl_layer", "intent_kl_global")
+    is_kl = cfg.opt_mode in ("intent_kl_layer", "intent_kl_global",
+                             "intent_kl_global_all")
+    kl_include_adam = cfg.opt_mode == "intent_kl_global_all"
     if cfg.opt_mode == "adamw":
         opt = PlainAdamW(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     else:
@@ -216,8 +226,11 @@ def run(cfg: RunConfig, device="cuda", verbose=True) -> Dict:
             # comparable to Muon at the same point in training.
             alphas, kdiag = measure_step_sizes(
                 model, opt, probe_x, eps=cfg.kl_eps * sched,
-                layerwise=kl_layerwise, probe_eta=1e-2)
-            opt.set_external_alphas(alphas)
+                layerwise=kl_layerwise, probe_eta=1e-2,
+                include_adam=kl_include_adam)
+            # 统一校准下，s 同时作用于 Muon 和 AdamW；否则实际更新与校准不一致
+            opt.set_external_alphas(
+                alphas, adam_scale=kdiag.get("calib_scale", 1.0) if kl_include_adam else 1.0)
             kl_diag = kdiag
             # Report the step size at nominal budget (sched = 1).  The last
             # measurement happens after the cosine schedule has decayed eps to

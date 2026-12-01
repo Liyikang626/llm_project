@@ -55,6 +55,7 @@ MODE_ALIAS = {
     "intent_act": "intent_l",
     "intent_kl_layer": "ext",
     "intent_kl_global": "ext",
+    "intent_kl_global_all": "ext",
 }
 
 
@@ -155,6 +156,7 @@ class MuonIntentional(torch.optim.Optimizer):
         self._alpha_ema: Dict[int, float] = {}
         self._layer_inputs: Dict[int, tuple] = {}
         self._ext_alpha: Dict[int, float] = {}      # param_id -> step size, set from outside
+        self._ext_adam_scale: float = 1.0           # unified-KL arms scale AdamW too
         self._names: Dict[int, str] = {}
         self.stats = IntentionalStats()
 
@@ -169,9 +171,15 @@ class MuonIntentional(torch.optim.Optimizer):
     def register_names(self, mapping: Dict[int, str]):
         self._names = mapping
 
-    def set_external_alphas(self, alphas: Dict[int, float]):
-        """Step sizes decided outside the optimizer (e.g. by a KL budget rule)."""
+    def set_external_alphas(self, alphas: Dict[int, float], adam_scale: float = 1.0):
+        """Step sizes decided outside the optimizer (e.g. by a KL budget rule).
+
+        adam_scale < 1 shrinks the AdamW side by the same factor as the Muon
+        side, so a single KL budget covers the whole model rather than only the
+        matrix layers.
+        """
         self._ext_alpha = dict(alphas)
+        self._ext_adam_scale = float(adam_scale)
 
     @torch.no_grad()
     def step(self, closure: Optional[Callable] = None):
@@ -295,9 +303,10 @@ class MuonIntentional(torch.optim.Optimizer):
             m.mul_(beta1).add_(gr, alpha=1 - beta1)
             v.mul_(beta2).addcmul_(gr, gr, value=1 - beta2)
             if wd_a > 0:
-                p.mul_(1.0 - adam_group["adam_lr"] * wd_a)
+                p.mul_(1.0 - adam_group["adam_lr"] * self._ext_adam_scale * wd_a)
             denom = (v / bc2).sqrt_().add_(adam_group["adam_eps"])
-            p.addcdiv_(m / bc1, denom, value=-adam_group["adam_lr"])
+            p.addcdiv_(m / bc1, denom,
+                       value=-adam_group["adam_lr"] * self._ext_adam_scale)
 
         return loss
 

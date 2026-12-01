@@ -97,18 +97,65 @@ def _probe_stats(model, probe_x, base_logits, dirs, groups, probe_eta, orig_dtyp
     return out
 
 
+def adam_update_deltas(opt) -> List[Tuple[torch.nn.Parameter, torch.Tensor]]:
+    """The AdamW delta the optimizer is *about to* apply, without applying it.
+
+    Mirrors MuonIntentional.step() exactly, including its quirk of using the
+    Muon group's step counter for the bias correction.  Returns
+    [(param, delta)] where delta is already the signed change to add.
+
+    Weight decay is included: step() does p *= (1 - lr*wd) before adding the
+    adaptive term, so the net change is -lr*wd*p - lr*m_hat/(sqrt(v_hat)+eps).
+    """
+    if len(opt.param_groups) < 2:
+        return []
+    adam_group = opt.param_groups[1]
+    muon_group = opt.param_groups[0]
+    beta1, beta2 = adam_group["betas"]
+    step = muon_group["step"] + 1          # step() increments before using it
+    bc1 = 1 - beta1 ** step
+    bc2 = 1 - beta2 ** step
+    lr = adam_group["adam_lr"]
+    wd = muon_group["weight_decay"]
+    out = []
+    for p_param in adam_group["params"]:
+        if p_param.grad is None:
+            continue
+        st = opt.state.get(p_param, {})
+        m = st.get("exp_avg")
+        v = st.get("exp_avg_sq")
+        gr = p_param.grad
+        if m is None:                       # first step: moments are zero
+            m_new = (1 - beta1) * gr
+            v_new = (1 - beta2) * gr * gr
+        else:
+            m_new = m.mul(beta1).add(gr, alpha=1 - beta1)
+            v_new = v.mul(beta2).addcmul(gr, gr, value=1 - beta2)
+        delta = -(lr * (m_new / bc1) / ((v_new / bc2).sqrt() + adam_group["adam_eps"]))
+        if wd > 0:
+            delta = delta - lr * wd * p_param.data
+        out.append((p_param, delta))
+    return out
+
+
 @torch.no_grad()
-def _joint_kl(model, dirs, params, alphas, probe_x, base, lpa, pa) -> float:
-    saved = {}
+def _joint_kl(model, dirs, params, alphas, probe_x, base, lpa, pa,
+              adam_terms=None, scale: float = 1.0) -> float:
+    saved = []
     for p_param in params:
-        saved[id(p_param)] = p_param.data
-        p_param.data = (saved[id(p_param)]
-                        - alphas[id(p_param)] * dirs[id(p_param)].to(saved[id(p_param)].dtype)).contiguous()
+        orig = p_param.data
+        saved.append((p_param, orig))
+        p_param.data = (orig - scale * alphas[id(p_param)]
+                        * dirs[id(p_param)].to(orig.dtype)).contiguous()
+    for p_param, delta in (adam_terms or []):
+        orig = p_param.data
+        saved.append((p_param, orig))
+        p_param.data = (orig + scale * delta.to(orig.dtype)).contiguous()
     try:
         z = model(probe_x, targets=None, capture=False)[0].float()
     finally:
-        for p_param in params:
-            p_param.data = saved[id(p_param)]
+        for p_param, orig in saved:
+            p_param.data = orig
     lpb = F.log_softmax(z, dim=-1)
     return float((pa * (lpa - lpb)).sum(-1).mean())
 
@@ -116,7 +163,7 @@ def _joint_kl(model, dirs, params, alphas, probe_x, base, lpa, pa) -> float:
 @torch.no_grad()
 def measure_step_sizes(model, opt, probe_x, eps, layerwise=True,
                        probe_eta=1e-2, max_ratio=30.0,
-                       calibrate=True) -> Tuple[Dict[int, float], Dict]:
+                       calibrate=True, include_adam=False) -> Tuple[Dict[int, float], Dict]:
     """Return {param_id: eta} plus diagnostics for one step.
 
     eps is the per-step KL budget in nats (per token, averaged).
@@ -174,7 +221,15 @@ def measure_step_sizes(model, opt, probe_x, eps, layerwise=True,
     if calibrate:
         lpa = F.log_softmax(base, dim=-1)
         pa = lpa.exp()
-        kl0 = _joint_kl(model, dirs, params, alphas, probe_x, base, lpa, pa)
+        # 统一校准：一步的实际变化是 s·(Δθ_muon + Δθ_adam)，解 s 使总 KL = eps。
+        adam_terms = adam_update_deltas(opt) if include_adam else None
+        if include_adam:
+            # 只报诊断：AdamW 单独贡献多少（不含 s）
+            kl_adam_only = _joint_kl(model, {}, {}, {}, probe_x, base, lpa, pa,
+                                     adam_terms=adam_terms, scale=1.0)
+            diag["kl_adam_only"] = kl_adam_only
+        kl0 = _joint_kl(model, dirs, params, alphas, probe_x, base, lpa, pa,
+                        adam_terms=adam_terms, scale=1.0)
         if kl0 > 1e-20:
             diag["kl_before_calib"] = kl0
             # At the step sizes this rule produces (eta ~ 0.1) the measured KL
@@ -188,8 +243,8 @@ def measure_step_sizes(model, opt, probe_x, eps, layerwise=True,
             kl = kl0
             p_exp = 2.0
             for _ in range(4):
-                alphas = {k: v * s_cur for k, v in base_alphas.items()}
-                kl = _joint_kl(model, dirs, params, alphas, probe_x, base, lpa, pa)
+                kl = _joint_kl(model, dirs, params, base_alphas, probe_x, base, lpa, pa,
+                               adam_terms=adam_terms, scale=s_cur)
                 if abs(math.log(max(kl, 1e-30) / eps)) < 0.05:
                     break
                 if kl > 0 and s_cur != s_prev and k_prev > 0:
@@ -201,9 +256,11 @@ def measure_step_sizes(model, opt, probe_x, eps, layerwise=True,
                 s_prev, k_prev = s_cur, kl
                 s_cur = s_next
             alphas = {k: v * s_cur for k, v in base_alphas.items()}
-            kl = _joint_kl(model, dirs, params, alphas, probe_x, base, lpa, pa)
+            kl = _joint_kl(model, dirs, params, base_alphas, probe_x, base, lpa, pa,
+                           adam_terms=adam_terms, scale=s_cur)
             diag.update(calib_scale=s_cur, calib_exponent=p_exp,
-                        kl_after_calib=kl, kl_achieved_ratio=kl / eps)
+                        kl_after_calib=kl, kl_achieved_ratio=kl / eps,
+                        adam_included=bool(include_adam))
 
     return alphas, diag
 
