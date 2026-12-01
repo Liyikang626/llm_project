@@ -189,11 +189,14 @@ def run(cfg: RunConfig, device="cuda", verbose=True) -> Dict:
         with autocast(device):
             logits, loss = model(x, y, capture=capture)
         if mon_do:
-            # 复用这一步的前向结果，取前 n 条序列作为 KL 的"更新前"分布。
-            # 用训练 batch 本身而不是 probe 批，测的才是这一步真正造成的 KL。
+            # 用训练 batch 的前 n 条序列，测这一步真正造成的 KL。
+            # 必须绕过 autocast：bf16 logits 在 |z|~10 时的量化步长约 0.04，
+            # 对应的 KL 噪声地板 ~1e-4，会把末期几百 nats 量级的预算完全淹没。
             _n = max(1, min(cfg.kl_probe_seqs, logits.shape[0]))
             _mon_x = x[:_n]
-            _lp_before = F.log_softmax(logits[:_n].detach().float(), dim=-1)
+            with torch.no_grad():
+                _lp_before = F.log_softmax(
+                    model(_mon_x, targets=None, capture=False)[0].float(), dim=-1)
         if not torch.isfinite(loss):
             # Diverged. Stop immediately instead of burning the token budget,
             # and record it as "diverged" so a re-run is not skipped.
@@ -245,8 +248,7 @@ def run(cfg: RunConfig, device="cuda", verbose=True) -> Dict:
 
         if mon_do:
             with torch.no_grad():
-                with autocast(device):
-                    _z = model(_mon_x, targets=None, capture=False)[0]
+                _z = model(_mon_x, targets=None, capture=False)[0]
             _lp_after = F.log_softmax(_z.float(), dim=-1)
             _kl = float((_lp_before.exp() * (_lp_before - _lp_after)).sum(-1).mean())
             del _lp_before, _lp_after, _z
