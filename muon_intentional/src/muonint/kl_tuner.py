@@ -176,7 +176,7 @@ def measure_step_sizes(model, opt, probe_x, eps, layerwise=True,
 
     # 校准全程在 float64 下做。fp32 前向对 KL 的可分辨下限约 1e-7：低于这个量级
     # 时割线法读到的全是舍入噪声，解出的 s 会发散到 1e11 以上（实测，见
-    # scripts/solver_replay.py）。fp64 把下限推到 1e-15 附近，代价只是每
+    # scripts/solver_replay_small_eps.py）。fp64 把下限推到 1e-15 附近，代价只是每
     # kl_every 步多一次权重转换。
     model.double()
     try:

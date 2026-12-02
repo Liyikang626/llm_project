@@ -1,4 +1,4 @@
-"""Where does the KL solver stop being trustworthy?
+"""How small can the target KL get before the solver stops being trustworthy?
 
 Trains a small model to a non-trivial state, freezes it, then walks the target
 eps down over several decades without training further.  For each eps it asks
@@ -114,9 +114,9 @@ def main():
         print(f"{eps:>10.0e} {s:>14.4e} {claimed:>11.3e} {truth:>13.3e} "
               f"{ach:>9.4f} {r['true_over_eps']:>10.3f}", flush=True)
 
-    with open(os.path.join(OUT, "solver_replay.json"), "w") as f:
+    with open(os.path.join(OUT, "solver_replay_small_eps.json"), "w") as f:
         json.dump(rows, f, indent=1)
-    print("\nsaved results/diag/full/solver_replay.json")
+    print("\nsaved results/diag/full/solver_replay_small_eps.json")
 
 
 if __name__ == "__main__":
