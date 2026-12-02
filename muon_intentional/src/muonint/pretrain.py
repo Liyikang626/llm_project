@@ -33,7 +33,7 @@ def kl_diag_at_nominal(diag: dict, sched: float) -> dict:
     return out
 
 
-KL_RULE_VERSION = 2
+KL_RULE_VERSION = 3
 
 
 @dataclass

@@ -86,7 +86,7 @@ def _probe_stats(model, probe_x, base_logits, dirs, groups, probe_eta, orig_dtyp
             saved[pid] = p_param.data
             p_param.data = (saved[pid] - probe_eta * dirs[pid].to(saved[pid].dtype)).contiguous()
         try:
-            z = model(probe_x, targets=None, capture=False)[0].float()
+            z = model(probe_x, targets=None, capture=False)[0]
         finally:
             for pid, p_param in members.items():
                 p_param.data = saved[pid]
@@ -152,7 +152,7 @@ def _joint_kl(model, dirs, params, alphas, probe_x, base, lpa, pa,
         saved.append((p_param, orig))
         p_param.data = (orig + scale * delta.to(orig.dtype)).contiguous()
     try:
-        z = model(probe_x, targets=None, capture=False)[0].float()
+        z = model(probe_x, targets=None, capture=False)[0]
     finally:
         for p_param, orig in saved:
             p_param.data = orig
@@ -174,7 +174,23 @@ def measure_step_sizes(model, opt, probe_x, eps, layerwise=True,
     params = [p for p in opt.param_groups[0]["params"] if id(p) in dirs]
     orig_dtype = next(model.parameters()).dtype
 
-    base = model(probe_x, targets=None, capture=False)[0].float()
+    # 校准全程在 float64 下做。fp32 前向对 KL 的可分辨下限约 1e-7：低于这个量级
+    # 时割线法读到的全是舍入噪声，解出的 s 会发散到 1e11 以上（实测，见
+    # scripts/solver_replay.py）。fp64 把下限推到 1e-15 附近，代价只是每
+    # kl_every 步多一次权重转换。
+    model.double()
+    try:
+        return _measure_step_sizes_f64(
+            model, opt, probe_x, eps, dirs, params, orig_dtype,
+            layerwise, probe_eta, max_ratio, calibrate, include_adam)
+    finally:
+        model.to(orig_dtype)
+
+
+def _measure_step_sizes_f64(model, opt, probe_x, eps, dirs, params, orig_dtype,
+                            layerwise, probe_eta, max_ratio, calibrate,
+                            include_adam):
+    base = model(probe_x, targets=None, capture=False)[0]
 
     if layerwise:
         groups = [(str(i), {id(p): p}, 1.0) for i, p in enumerate(params)]
