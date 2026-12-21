@@ -1,0 +1,60 @@
+{
+  "164158": {
+    "suite": "v2-244",
+    "variants": "ABCD",
+    "steps": [
+      1,
+      244
+    ],
+    "cmd": "sbatch --parsable --job-name=lsm2-ABCD --time=01:00:00 --time-min=00:30:00 --output=formal-%j.log submit_lsm_phase1.sbatch"
+  },
+  "164279": {
+    "suite": "v2-3815",
+    "variants": "ABCD",
+    "steps": [
+      1,
+      500
+    ],
+    "cmd": "sbatch --parsable --job-name=a3-lsm-500 --time=00:45:00 --output=first500-%j.log --export=ALL,RUN_ROOT=runs/lsm_3815_first500,AUTO_RESUME=0 submit_lsm_phase1.sbatch --steps 3815 --stop-after 500 --every 50 --seed 42"
+  },
+  "164546": {
+    "suite": "v2-3815",
+    "variants": "ABCD",
+    "steps": [
+      501,
+      3815
+    ],
+    "cmd": "sbatch --parsable --job-name=a3-lsm-3815 --time=02:30:00 --output=full3815-%j.log --export=ALL,RUN_ROOT=runs/lsm_3815_full,AUTO_RESUME=0 submit_lsm_phase1.sbatch --steps 3815 --resume --every 50 --seed 42"
+  },
+  "165195": {
+    "suite": "v3-3815",
+    "variants": "EFGH",
+    "steps": [
+      1,
+      500
+    ],
+    "cmd": "sbatch --parsable submit_lsm_v3.sbatch"
+  },
+  "166335": {
+    "suite": "v3-3815",
+    "variants": "EFGH",
+    "steps": [
+      501,
+      3815
+    ],
+    "env": {
+      "V3_SMOKE": "0",
+      "RUN_ROOT": "runs/lsm_v3_3815_full"
+    },
+    "cmd": "sbatch --parsable --job-name=a3-v3-3815 --output=v3-full-%j.log --time=02:00:00 --export=ALL submit_lsm_v3.sbatch --resume --steps 3815 --every 50 --seed 42 --probe-pairs 8"
+  },
+  "166714": {
+    "suite": "muonh-3815",
+    "variants": "B",
+    "steps": [
+      1,
+      3815
+    ],
+    "cmd": "sbatch --parsable submit_b_muonh.sbatch"
+  }
+}

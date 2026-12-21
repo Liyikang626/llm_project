@@ -1,0 +1,34 @@
+{
+  "dataset": "course-llm-pretrain",
+  "version": "CB-v2-SwallowCode-v2-holdout",
+  "manifest_sha256": "fccf392a37fb8b6108460f50e15282d10b3e3076c75d2825d3748e802ee07913",
+  "tokenizer": "course-qwen-tokenizer",
+  "tokenizer_json_sha256": "9113f540313f00317aa6e860d01ea73fbac8b0b3af0f5cbf0c93af047cdf6b4c",
+  "train_split": "train",
+  "validation_split": "val",
+  "sample_mix": {
+    "climbmix": 0.5,
+    "megamath-web-pro": 0.25,
+    "swallowcode-v2": 0.25
+  },
+  "tokenizer_eod": 32770,
+  "loss": "next-token CE averaged over unmasked labels",
+  "ignore_index": -100,
+  "initialization": "random, seed 42",
+  "hardware": "1 node, 8 NVIDIA H100",
+  "schedule": "linear warmup then linear decay",
+  "model_layers": 6,
+  "model_width": 768,
+  "head_dim": 128,
+  "base_q_heads": 12,
+  "base_kv_heads": 4,
+  "local_left_window": 512,
+  "muon_momentum": 0.95,
+  "adamw_betas": [
+    0.9,
+    0.95
+  ],
+  "adamw_eps": 1e-08,
+  "adamw_embedding_norm_decay": 0.0,
+  "adamw_lm_head_decay": 0.1
+}
