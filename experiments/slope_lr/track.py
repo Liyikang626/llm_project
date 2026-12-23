@@ -138,7 +138,7 @@ def main():
     sha = spec["commit"]
     assert re.fullmatch(r"[a-f0-9]{40}", sha)
     workspace, project = PROJECT.split("/")
-    name = label(arm, sha)
+    name = label(arm, spec.get("registration_commit", sha))
     rid = hashlib.sha256(name.encode()).hexdigest()[:16]
     settings = sdk.Settings(interactive=False, terminal={"proxy_type": "none"},
                             probe={k: False for k in ("hardware", "runtime", "requirements",
@@ -147,8 +147,11 @@ def main():
                    id=rid, resume="allow", tags=["0.1B", "Muon-AdamW", arm], job_type="training",
                    mode="online", settings=settings, config=metadata(arm, sha, spec["cmd"]),
                    description="0.1B 训练学习率对照。按训练步数对齐，排队时间计入页面时长。")
-    assert run.url == f"https://swanlab.cn/@{PROJECT}/runs/{rid}/chart"
-    Path("url").write_text(run.url)
+    base = f"https://swanlab.cn/@{PROJECT}/runs/{rid}"
+    if run.url.rstrip("/") not in (base, base + "/chart"):
+        raise ValueError("Unexpected project or run id")
+    sdk.config.update({"execution_commit":sha, "execution_source":f"{REPO}/tree/{sha}/experiments/slope_lr"})
+    Path("url").write_text(base + "/chart")
     # The submitter records the job ID after this tracker has registered its run.
     for _ in range(180):
         if Path("job").exists():

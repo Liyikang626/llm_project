@@ -52,7 +52,17 @@ def main():
         if not args.submit:
             continue
         out.mkdir(parents=True, exist_ok=False)
-        (out / "spec.json").write_text(json.dumps({"commit":sha, "cmd":cmd}))
+        spec = {"commit":sha, "cmd":cmd}
+        # Reuse an interrupted pre-submission registration without duplicating a run.
+        prior = out.with_name(arm + ".registration")
+        if prior.exists():
+            if (prior / "job").exists() or (prior / "url").exists():
+                raise RuntimeError("Prior registration went past the submission gate")
+            old = json.loads((prior / "spec.json").read_text())
+            if old["cmd"] != cmd or label(arm, old["commit"]) not in existing:
+                raise RuntimeError("Prior registration does not match")
+            spec["registration_commit"] = old["commit"]
+        (out / "spec.json").write_text(json.dumps(spec))
         with (out / "tracker.log").open("a") as log:
             proc = subprocess.Popen([sys.executable, "-u", "track.py", arm], stdin=subprocess.DEVNULL,
                                     stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
