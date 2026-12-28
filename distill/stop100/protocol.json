@@ -1,0 +1,122 @@
+{
+  "experiment": "KD-Stop-100",
+  "workspace": "liyikang24",
+  "project": "llm_from_scratch",
+  "repository": "https://github.com/Liyikang626/llm_project",
+  "group": "kd-stop-100-20261228",
+  "command": "sbatch --parsable --array=0-11%6 distill/stop100/run.sbatch distill/stop100/protocol.json",
+  "question": "On a fixed sparse mask, do labels involving either EOS account for the effect of replacing frozen-student tokens with coupled teacher draws?",
+  "arms": {
+    "student": "all frozen student S",
+    "stop": "T if T != S and either is EOS, S elsewhere",
+    "other": "T if T != S and neither is EOS, S elsewhere",
+    "teacher": "all teacher T"
+  },
+  "index_rule": "4 * key + arm_index in [student, stop, other, teacher]",
+  "keys": [
+    551097,
+    600106,
+    649115
+  ],
+  "model_seed": 92176,
+  "order_seed": 926143,
+  "model": "Qwen3-1.7B-Base",
+  "student_revision": "ea980cb0a6c2ae4b936e82123acc929f1cec04c1",
+  "architecture": "Qwen3ForCausalLM 1.7B, 28 layers, d=2048, FFN=6144, 16 query and 8 KV heads, head dim=128, tied embeddings, RoPE",
+  "model_root": "/mnt/oss/models/Qwen",
+  "initial_weights": "unchanged base, local Hugging Face safetensors",
+  "teacher": "Qwen3-8B",
+  "teacher_revision": "b968826d9c46dd6066d109eabc6255188de91218",
+  "tokenizer": "Qwen3-8B, identical vocab to Qwen3-1.7B-Base, chat template enable_thinking=False",
+  "vocab_size": 151936,
+  "eos": [
+    151643,
+    151645
+  ],
+  "sequence_length": "variable, unpadded maximum 1993 in train, right-padded microbatches, limit 4096",
+  "data": "~/storage/kdmath_1226",
+  "labels": "~/storage/kdmathzero_1227",
+  "output": "~/storage/kdstop100_1228",
+  "gsm": "openai/gsm8k main train 740312add88f781978c0658806c59bc2815b9866",
+  "math": "SevenAIGmbH/MATH-lighteval train 0530c78699ea5e8eb5530600900e1f328b48acad",
+  "split": "kdmath_1226 frozen train.json first 100 batches. Exact normalized test exclusions, separate dev.json 256 examples per source. Official GSM8K test 1319 for evaluation only.",
+  "mixture": "800 GSM8K + 800 MATH examples. 8+8 per step. 71693 GSM and 183841 MATH answer tokens incl. EOS.",
+  "supervision": "Off-policy, standard solution prefixes. One cached teacher or student draw per active position via coupled hierarchical Gumbel sampling. No predicted feedback into later prefixes.",
+  "mask_population": 783718,
+  "mask_n": 3200,
+  "mask_offset": 718,
+  "mask_algorithm": "numpy default_rng(key + offset).permutation(population)[:mask_n], restrict to first 255534 answer positions",
+  "labels_per_key": [
+    1053,
+    1069,
+    1045
+  ],
+  "differences_per_key": [
+    195,
+    203,
+    214
+  ],
+  "eos_differences_per_key": [
+    11,
+    10,
+    8
+  ],
+  "batch_size": 16,
+  "max_micro_tokens": 3072,
+  "epochs": "single pass",
+  "steps": 100,
+  "training_tokens": 406506,
+  "answer_tokens": 255534,
+  "optimizer": "AdamW fused, all parameters",
+  "betas": [
+    0.9,
+    0.95
+  ],
+  "eps": 1e-08,
+  "weight_decay": 0.01,
+  "clip": 1.0,
+  "lr": 3e-06,
+  "schedule": "linear warmup then constant",
+  "warmup": 20,
+  "precision": "BF16 forward and backward, FP32 logits for CE and FP32 master weights/AdamW",
+  "gpu": "1 x NVIDIA H100 80GB per run",
+  "loss": "sum active CE / (batch answer count * 3200/783718), before global clipping. Also log mean active CE.",
+  "eval_steps": [
+    0,
+    25,
+    50,
+    75,
+    100
+  ],
+  "validation": "Held-out gold token NLL, micro-average over all answer positions incl. terminal <|im_end|>. Also log NLL excluding last token and joint EOS metrics. Best over post-update checkpoints only.",
+  "decode": {
+    "legacy": 256,
+    "gsm": 512
+  },
+  "eval_batch": 112,
+  "evaluation": "Greedy, 4 length-stratified shards. Legacy 3-shot, gsm zero-shot chat. Exact additional chat 256 prefix. First #### numeric and fallback last number before next Question.",
+  "contrasts": "Main: teacher-other and stop-student on strict legacy accuracy, chat fallback accuracy and dev joint EOS top1. Report both orders, interaction, by-key differences. Aggregate within question before paired resampling. Control multiplicity over six primary comparisons. All other contrasts exploratory.",
+  "packages": {
+    "torch": "2.14.0+cu130",
+    "numpy": "2.5.3",
+    "transformers": "5.17.0",
+    "swanlab": "0.10.3"
+  },
+  "input_sha256": {
+    "train.json": "b0ef0f4667a560e1ab2516cde48e775b0e57cce495b935375525edc797ecbca7",
+    "dev.json": "7ab15700d2173be3b0a73f8d6fbf092b99c90541caa8006d708add7e9df70941",
+    "gsm.json": "e95391bd6fa1ceb1053e077b8150ad05a3208f14e7ae7a967c8ff730a1a7a8cc",
+    "legacy.json": "896bbeb174f0a35de5f3f3e2622f42c6450e043de9d7fbdca044b7564e1f33ec",
+    "ce_0.npy": "03fe003ce684a0bd5a40d42bfccb8a3cf32e7ad8c1940cc94fcc1c2ffb2ce5f4",
+    "ce_1.npy": "f8c791d5d770c96767c9ebfa35df64f76361891f502593af2a1f4dbd538fd213",
+    "ce_2.npy": "e3d231b451d8d51d3e3ce2d636ad28a4848462c6d2b492ada2574df550171376",
+    "self_0.npy": "80d80bbea2280f8ff90200875d52de117d220ca618f157314fa1e5ac67cb91de",
+    "self_1.npy": "b516f21dca5118d1c1e096a7392b0fc106e4bdba7cc396e71c598484634fc9c4",
+    "self_2.npy": "e91f4a4a54fa81ca6beb4c411b04d0509c572f285888b07f25aff42cb50fa820"
+  },
+  "mask_sha256": {
+    "0": "52211f94c3349577bfa4ca77d33349701c080e0ffaea71e7c1f30d7d880ba25b",
+    "1": "b6f5e2061dd5ad54b3075719722cb5ec525ffefaa000472ef7db058136e5ade8",
+    "2": "96e748feba247dd1cd1c9b697dde32b91f3b90a86edde37b0c9c3e6431ef080e"
+  }
+}
