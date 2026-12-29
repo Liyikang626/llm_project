@@ -1,0 +1,12 @@
+{
+  "rope_mode": "partial",
+  "rope_theta": 100000,
+  "rope_dim": 32,
+  "seq_len": 16384,
+  "global_batch": 32,
+  "steps": 3815,
+  "source_run": "brrwd3a5",
+  "peak_lr": 0.01,
+  "min_lr": 3e-05,
+  "warmup": 382
+}
