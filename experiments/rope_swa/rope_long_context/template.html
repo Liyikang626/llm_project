@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全局层 RoPE · 16K 之外的距离响应</title>
+<style>
+*{box-sizing:border-box} body{font:16px/1.55 system-ui,'PingFang SC',sans-serif;color:#142e43;margin:0;background:white;font-variant-numeric:tabular-nums}main{max-width:1260px;margin:auto;padding:24px 40px 22px;border-top:6px solid #006b61}header,.tools,.line,.series{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap} .tag{letter-spacing:1.8px;font-size:13px;font-weight:700;color:#007166}h1{font-size:31px;letter-spacing:.3px;margin:3px 0 3px}h2{font-size:20px;margin:5px 0}p{margin:3px 0;color:#475e70}select{font:inherit;padding:5px 12px;color:#163c55;border:1px solid #b8c7d3;border-radius:6px;background:white}section{margin-top:19px} .series{font-size:15px;font-weight:600;gap:22px}.series span:before{content:'';display:inline-block;background:currentColor;vertical-align:middle;width:27px;height:4px;margin-right:8px;border-radius:5px} svg{width:100%;display:block;overflow:visible}svg text{font-size:14.5px;fill:#52657a}svg .strong{fill:#304a5d;font-weight:600}.control{background:#f0f5f7;padding:12px 17px;margin-top:11px;border-radius:7px;gap:10px}.control input{width:240px;accent-color:#00685e}output{font-weight:650;color:#00685e;font-size:16px}#foot{font-size:14px;margin:10px 0;color:#516778}.meta{font-size:14px} table{border-collapse:collapse;width:100%;text-align:right;margin-top:8px}td,th{padding:6px 18px;border-bottom:1px solid #dfebef}th{background:#eef3f6}th:first-child,td:first-child{text-align:left}td:last-child{font-weight:700;color:#00675c}a{color:#00685e;text-decoration:none}footer{border-top:1px solid #c7d3de;margin-top:16px;padding-top:12px;font-size:14px;color:#475e70}.overflow{overflow:auto} @media(max-width:800px){main{padding:15px}.series{gap:10px}svg{min-width:770px}h1{font-size:25px}table{min-width:735px}}
+</style>
+<main>
+<header><div><div class="tag">PARTIAL RoPE　/　GLOBAL ATTENTION</div><h1>距离超过 16K 后，哪些频率会重新抬高分数？</h1></div>
+<div class="tools"><select id="model" aria-label="模型"><option>0.8B</option><option>0.1B</option></select><select id="head" aria-label="注意力头"></select></div></header>
+<p>固定每个头测得的平均正弦与余弦系数，只改变相对距离。纵轴是除以 √128 后的 RoPE 分数。浅橙色区域为训练长度之外的数学延伸。</p>
+<section><div class="line"><h2>低频分量与合成分数</h2><div class="series"><span style="color:#2460b2">i = 11</span><span style="color:#aa5429">i = 12</span><span style="color:#00766a">两项之和</span></div></div>
+<div class="overflow"><svg viewBox="0 0 1160 249" id="two" role="img" aria-label="固定相位的两个低频分量"></svg></div></section>
+<section><div class="line"><h2>全部 16 项合成后，线性偏置能压低多少？</h2><div class="series"><span style="color:#596ba2">原始 RoPE</span><span style="color:#00766a">叠加线性偏置</span></div></div>
+<p class="meta">每 1,024 个连续整数距离取均值。对照只改分数，不重算模型隐状态。</p>
+<div class="overflow"><svg viewBox="0 0 1160 224" id="all" role="img" aria-label="每一千零二十四个距离的平均分数"></svg></div>
+<div class="line control"><label for="alpha">每 16K 距离扣分 α　<output id="av"></output></label><input type="range" min="0" max="4" value="1" step="0.05" id="alpha"><span id="st" class="meta"></span></div>
+<div class="overflow"><table><thead><tr><th>相对距离 d</th><th>i = 11</th><th>i = 12</th><th>两项之和</th><th>全部 16 项</th><th>全部 16 项 + 偏置</th></tr></thead><tbody id="vals"></tbody></table></div></section>
+<footer>使用 32 行验证输入的同文档因果可见位置对，跨头等权。输入长度上限为 16,384，文档边界会缩短实际可见距离。<br>图中不含 NoPE 或 softmax，无法直接推算长文困惑度与检索准确率。<span id="links">　<a href="per_head.csv">逐头数据</a>　<a href="frequencies.csv">频率表</a>　<a href="changes.csv">分差</a></span></footer>
+</main>
+<script>
+const D=__PAYLOAD__, $=id=>document.getElementById(id), W=Array.from({length:16},(_,j)=>1e5**(-j/16)), scale=Math.sqrt(128),L=16384,format=x=>(x>=0?'+':'−')+Math.abs(x).toFixed(3);
+function draw(id,curves,H){
+let vals=curves.flatMap(c=>c.pts.map(t=>t[1])),lo=Math.min(0,...vals),hi=Math.max(0,...vals),unit=(hi-lo)/4,order=10**Math.floor(Math.log10(unit)),step=[1,1.5,2,2.5,3,4,5,6,8,10].find(v=>v*order>=unit)*order;
+lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
+let left=66,right=1132,top=31,bottom=H-35,X=d=>left+(right-left)*d/65536,Y=v=>bottom-(bottom-top)*(v-lo)/(hi-lo),label=(x,y,t,an='middle',cl='')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+an+'" class="'+cl+'">'+t+'</text>',line=(x,y,a,b,c,width=1,extra='')=>'<line x1="'+x+'" x2="'+a+'" y1="'+y+'" y2="'+b+'" stroke="'+c+'" stroke-width="'+width+'" '+extra+'/>';
+let s='<rect x="'+left+'" y="'+top+'" width="'+(X(L)-left)+'" height="'+(bottom-top)+'" fill="#edf7f5"/><rect x="'+X(L)+'" y="'+top+'" width="'+(right-X(L))+'" height="'+(bottom-top)+'" fill="#fff6eb"/>';
+s+=label((left+X(L))/2,20,'训练长度内','middle','strong')+label((X(L)+right)/2,20,'固定系数外推','middle','strong');
+for(let y=lo;y<hi+step*.1;y+=step)s+=line(left,Y(y),right,Y(y),Math.abs(y)<step/10?'#96a8b8':'#dbe3e6')+label(left-10,Y(y)+5,Number(y.toPrecision(5)).toFixed(step>=1&&Number.isInteger(step)?0:step>=.1?1:2).replace('-','−'),'end');
+for(let x=0;x<=65536;x+=8192){s+=line(X(x),top,X(x),bottom,x==L?'#bb6632':'#d5e0e4',x==L?1.8:1,'stroke-dasharray="5 5"')+label(X(x),H-11,x?x/1024+'K':'0')}
+for(let c of curves){s+='<polyline points="'+c.pts.map(([d,v])=>[X(d).toFixed(2),Y(v).toFixed(2)].join(',')).join(' ')+'" fill="none" stroke="'+c.ink+'" stroke-linejoin="round" stroke-width="'+c.width+'"/>';for(let j of c.highlight||[]){let [d,v]=c.pts[j];s+='<circle cx="'+X(d)+'" cy="'+Y(v)+'" r="5.5" fill="'+c.ink+'" stroke="white" stroke-width="1.7"/>'}}
+$(id).innerHTML=s;}
+let table=[];
+function calc(){
+const m=D[$('model').value],h=+$('head').value,get=k=>h<0?W.map((_,i)=>m[k].reduce((s,r)=>s+r[i],0)/m.names.length):m[k][h],A=get('A'),B=get('B');
+function part(i,d,span=1){let t=W[i];return (A[i]*Math.cos(t*d)+B[i]*Math.sin(t*d))/scale*(span===1?1:Math.sin(span*t/2)/(span*Math.sin(t/2)))}
+let traces=[[],[],[]];for(let j=0;j<=1024;j++){let d=j*64,a=part(11,d),b=part(12,d);[a,b,a+b].forEach((v,k)=>traces[k].push([d,v]))}
+draw('two',traces.map((pts,k)=>({pts,ink:['#2460b2','#aa5429','#00766a'][k],width:k==2?3.6:2.3,highlight:k==2?[128,256,512,1024]:[]})),249);
+table=Array.from({length:64},(_,j)=>{let d=1024*j+511.5,terms=W.map((_,i)=>part(i,d,1024));return [d,terms[11],terms[12],terms.reduce((u,v)=>u+v,0)]});modify()}
+function modify(){
+let alpha=+$('alpha').value;
+$('av').textContent=alpha.toFixed(2);
+$('st').textContent='斜率 s = '+(alpha/L).toExponential(3)+'　·　相距 32K 的相对权重因子 '+Math.exp(-2*alpha).toFixed(4);
+draw('all',[{pts:table.map(([d,a,b,v])=>[d,v]),ink:'#596ba2',width:3,highlight:[15,31]},{pts:table.map(([d,a,b,v])=>[d,v-alpha*d/L]),ink:'#00766a',width:3,highlight:[15,31]}],224);
+$('vals').innerHTML=[0,7,15,31,63].map(j=>{let [d,a,b,v]=table[j];return '<tr><td>'+[1024*j,1024*(j+1)-1].map(v=>v.toLocaleString('en-US')).join(' – ')+'</td>'+[a,b,a+b,v,v-alpha*d/L].map(t=>'<td>'+format(t)+'</td>').join('')+'</tr>'}).join('')}
+function update(){const m=D[$('model').value];$('head').innerHTML='<option value="-1">全部 '+m.names.length+' 个头的平均</option>'+m.names.map((v,i)=>'<option value="'+i+'">'+v+'</option>').join('');calc()}
+$('model').onchange=update;$('head').onchange=calc;$('alpha').oninput=modify;update()
+</script></html>

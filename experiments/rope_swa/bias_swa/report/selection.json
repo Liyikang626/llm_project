@@ -1,0 +1,14 @@
+{
+  "complete": true,
+  "reference": "C",
+  "candidate": "E",
+  "delta": -0.002339776883078848,
+  "paired_row_lower": -0.0030772304651909164,
+  "paired_row_upper": -0.0016046782047479558,
+  "repeat": true,
+  "model_seeds": [
+    43,
+    44
+  ],
+  "data_seed": 42
+}

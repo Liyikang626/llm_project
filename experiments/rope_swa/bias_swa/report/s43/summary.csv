@@ -1,0 +1,9 @@
+mode,seed,job,source,frequencies,bias,logged_step,last_val_step,last_logged_val,val_loss,delta_A,delta_C,climbmix,megamath-web-pro,swallowcode-v2,median_ms_after_step20,checkpoint_sha256
+A,43,,bias_swa,0–15,无,0,,,,,,,,,,
+B,43,,bias_swa,0–7,无,0,,,,,,,,,,
+C,43,192778,bias_swa,0–7,固定 ALiBi,3815,3815,1.9747341623693329,1.9747341719839329,,0.0,2.8736258693098633,1.207540739114293,0.9454513948854122,293.1599235162139,936fdd8f6a2e2d289f062a44767b5b874cce3998b28dceb154394cbcbb12fc13
+D,43,,bias_swa,0–15,固定 ALiBi,0,,,,,,,,,,
+E,43,192794,bias_swa,0–7,可学习 ALiBi,3815,3815,1.9734772180875273,1.9734772156474583,,-0.0012569563364746017,2.8728561335936114,1.2062027452186768,0.9433019027965691,1030.0277834758162,0c53d6e6aa29b30ee6906a780abb4fad6464bb1affca6853d402c67d12bff5ad
+F,43,,bias_swa,0–7,可学习正余弦,0,,,,,,,,,,
+G,43,,bias_swa,0–6,可学习正余弦,0,,,,,,,,,,
+H,43,,bias_swa,0–6,正余弦及频率,0,,,,,,,,,,
