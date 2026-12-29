@@ -1,0 +1,23 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoPE 逐头频率表</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f8f8;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#142f42;border-top:5px solid #12766c}main{max-width:1000px;margin:3vw auto;padding:0 4% 32px}h1{font-weight:720;margin:4px 0 16px;font-size:clamp(26px,4vw,36px);letter-spacing:-.035em}small{font-weight:600;letter-spacing:.13em;color:#116663}section{display:flex;gap:12px;flex-wrap:wrap}label{display:grid;gap:4px;flex:1;color:#476074;min-width:92px;font-weight:500}label:first-child{flex:2;min-width:210px}select,button{border:1px solid #b8c9d3;background:white;font-size:16px;border-radius:7px;color:#15304a;padding:10px}button{cursor:pointer;padding:8px 14px}button:hover{background:#e0efed}button:disabled{opacity:.36}article{display:flex;align-items:center;gap:8px;margin:22px 0 12px}b{color:#006c62}#meta{flex:1}.scroll{overflow:auto;background:white;border:1px solid #deeaed;border-radius:9px}table{border-collapse:collapse;width:100%;font:14px/1.6 ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}td,th{text-align:right;white-space:nowrap;padding:5px 13px;border-bottom:1px solid #e6eeef}th{background:#19384e;color:white;padding:9px 13px}td:nth-child(3){width:30%;min-width:135px}tr.peak{background:#effaf7;font-weight:bold;color:#005d54}td span{display:block;background:linear-gradient(90deg,#a6e2d5 var(--p),transparent var(--p));padding:2px 6px}tr:hover{background:#f3f6fd}p{color:#53697b;font-size:14px}p strong{color:#203951}a{color:#006a67}sup{font-size:10px}
+</style>
+<main><small>ROPE　/　可见位置对统计</small><h1>逐头频率表</h1>
+<section><label>实验<select id="model"></select></label><label>层<select id="layer"></select></label><label>Query 头<select id="head"></select></label></section>
+<article><div id="meta" aria-live="polite"></div><button id="prev" aria-label="上一个头">←</button><button id="next" aria-label="下一个头">→</button></article>
+<div class="scroll"><table><thead><tr><th>i</th><th>θᵢ</th><th>Cᵢ　振幅</th><th>aᵢ　峰位</th><th>ρᵢ</th><th>周期 / token</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p><strong>读表</strong>　绿色条表示振幅相对当前头最大值的比例。θ 的单位为弧度 / token。a 是最小严格正峰位，接近一个周期的峰也接近零距离。ρ 越接近 1，各位置对的相位越一致。</p>
+<p>每一行先对可见位置对的余弦、正弦系数分别求平均，再计算合成振幅与峰位。峰位描述单频项的连续距离响应，实际注意力还受其他维度、内容、偏置与掩码影响。只列参与旋转的平面。加密组请按 θ 比较相同频率。</p></main>
+<script>
+const data=__MEASUREMENTS__;
+const $=x=>document.getElementById(x),m=$('model'),l=$('layer'),h=$('head');
+const fmt=x=>x==null?'NA':Number(x.toPrecision(7)).toString();
+function options(e,obj,label){const old=e.value,keys=Object.keys(obj); e.innerHTML=keys.map(v=>'<option value="'+v+'">'+label(v)+'</option>').join('');e.value=keys.includes(old)?old:keys[0]}
+function update(){const a=data[m.value]; options(l,a,x=>'第 '+x+' 层');options(h,a[l.value],x=>'Q'+x.padStart(2,'0')); const v=a[l.value][h.value],p=v.reduce((x,y)=>x[2]>=y[2]?x:y);
+$('meta').innerHTML=(Number(l.value)%4?'局部 SWA':'全局 Global')+'　·　主频 <b>i = '+p[0]+'</b>　·　'+v.length+' 对';
+$('rows').innerHTML=v.map(([i,t,c,x,r])=>'<tr class="'+(i===p[0]?'peak':'')+'"><td>'+i+'</td><td>'+fmt(t)+'</td><td><span style="--p:'+(p[2]?100*c/p[2]:0)+'%">'+fmt(c)+'</span></td><td>'+fmt(x)+'</td><td>'+fmt(r)+'</td><td>'+fmt(2*Math.PI/t)+'</td></tr>').join('');
+$('prev').disabled=h.selectedIndex===0;$('next').disabled=h.selectedIndex===h.options.length-1}
+options(m,data,x=>x);for(const e of [m,l,h])e.onchange=update;
+$('prev').onclick=()=>{h.selectedIndex--;update()};$('next').onclick=()=>{h.selectedIndex++;update()};update()
+</script></html>
