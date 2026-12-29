@@ -1,0 +1,26 @@
+{
+  "name": "rope08-original-fixed-alibi-seed42-v1",
+  "model": {
+    "vocab_size": 32801, "embed_dim": 1536, "inter_dim": 4096,
+    "num_attention_heads": 24, "num_key_value_heads": 4, "head_dim": 128,
+    "n_layers": 20, "rope_dim": 32, "rope_theta": 100000
+  },
+  "frequencies": "100000^(-i/16), i=0..15; retain every original frequency on every layer",
+  "coordinate_pairs": "(i, i+16), i=0..15; original 96 NoPE coordinates retained",
+  "fixed_alibi_layers": [1,2,3,5,6,7,9,10,11,13,14,15,17,18,19],
+  "full_attention_layers": [4,8,12,16,20],
+  "bias": "-slope[h]*(q_position-k_position), fixed original ALiBi slopes for 24 Q heads, post-QK scaling",
+  "swa_window": 512,
+  "model_seed": 42, "data_seed": 42,
+  "sequence_length": 16384, "global_batch": 64, "microbatch": 2,
+  "world_size": 8, "accumulation": 4,
+  "steps": 15260, "warmup": 1526, "tokens": 16001269760,
+  "peak_lr": 0.004, "minimum_lr": 0.00003, "schedule": "linear warmup then linear decay",
+  "validation_every": 200, "checkpoint_every": 1000,
+  "dataset": "/cfs/datasets/course-llm-pretrain",
+  "mix": {"climbmix": 2, "megamath-web-pro": 1, "swallowcode-v2": 1},
+  "source_01b_exact_experiment": "D/seed42/job192264",
+  "source_08b_budget": "historical_runs/partial08/34318/recipe.json",
+  "resource_limit": {"H100": 8, "hours": 10, "H100_GPU_hours": 80},
+  "checks": "CPU exact parity with 0.1B D; GPU packed forward/backward parity; 3 full-shape training steps before fresh main run"
+}
