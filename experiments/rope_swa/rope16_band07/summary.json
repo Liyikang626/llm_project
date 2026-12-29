@@ -1,0 +1,11 @@
+{
+  "I_wins": 20,
+  "num_steps": 3815,
+  "model_seed": 42,
+  "data_seed": 42,
+  "median_ms_A": 251.54130160808563,
+  "median_ms_I": 266.95927884429693,
+  "last_log_A": 1.9829716493671303,
+  "last_log_I": 1.9822230021844744,
+  "val_steps": 20
+}

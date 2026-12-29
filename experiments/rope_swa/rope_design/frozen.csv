@@ -1,0 +1,13 @@
+sample,edit,n,original_d1,all_d1,kept_d1,kept_d1_within0_4,kept_F1_gt_F0,d1_to_far,near_to_far
+visible,original,360,159,159,159,159,159,0,0
+visible,drop7,360,159,32,30,134,158,111,246
+visible,drop012,360,159,5,3,3,8,0,0
+visible,drop8to15,360,159,154,153,153,156,0,5
+mean108,original,360,152,152,152,152,152,0,0
+mean108,drop7,360,152,36,34,136,152,106,231
+mean108,drop012,360,152,5,2,2,8,0,0
+mean108,drop8to15,360,152,150,148,150,152,2,6
+mean90,original,360,153,153,153,153,153,0,0
+mean90,drop7,360,153,36,34,139,153,106,232
+mean90,drop012,360,153,5,1,1,8,0,0
+mean90,drop8to15,360,153,152,147,149,150,2,5

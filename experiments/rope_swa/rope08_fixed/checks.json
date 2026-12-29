@@ -1,0 +1,14 @@
+{
+  "max_ref_error": 1.6768808563938364e-12,
+  "max_mean_error": 2.2737367544323206e-13,
+  "shapes_swa": [
+    24,
+    513
+  ],
+  "shapes_global": [
+    24,
+    16384
+  ],
+  "n_pairs": 108,
+  "kept": 90
+}

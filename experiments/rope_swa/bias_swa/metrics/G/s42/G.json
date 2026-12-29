@@ -1,0 +1,43 @@
+{
+  "version": "bias-swa-val-v1",
+  "model": "G",
+  "rope_mode": "G",
+  "validation_sha256": {
+    "climbmix": "9d84fe490c2c49c1fb3459dc424e4190d7b20f23b0a8869d68fcff3bd341255e",
+    "megamath-web-pro": "0010f20b8414841f72f14d63506dadc7c2a39c69eef839aea524890fba529daf",
+    "swallowcode-v2": "d2e4e74638a682371f0ba5f4c1b95762007b2d747500d04176d9a43f80f9eb9e"
+  },
+  "seq_len": 16384,
+  "run_id": "191720",
+  "checkpoint_sha256": "b0b34850f1bd410f1d4aee356eb02c0635d5ee73e388d11f66968aded5af8bb3",
+  "by_source": {
+    "climbmix": {
+      "rows": 128,
+      "nll_sum": 6039041.23828125,
+      "valid_tokens": 2094172,
+      "val_loss": 2.88373697971382
+    },
+    "megamath-web-pro": {
+      "rows": 64,
+      "nll_sum": 1272532.6101379395,
+      "valid_tokens": 1047562,
+      "val_loss": 1.2147563677738782
+    },
+    "swallowcode-v2": {
+      "rows": 64,
+      "nll_sum": 1003170.150390625,
+      "valid_tokens": 1048061,
+      "val_loss": 0.9571677129390608
+    }
+  },
+  "rows": 256,
+  "nll_sum": 8314743.998809814,
+  "valid_tokens": 4189795,
+  "val_loss": 1.9845228701666344,
+  "checkpoint": "final.pt",
+  "world_size": 4,
+  "torch_version": "2.14.0+cu130",
+  "seed": 42,
+  "steps": 3815,
+  "rows_sha256": "d290f2d9459a0945f2cc49bdbc038eb128ef4212252dd13e8318cda9399b1fd8"
+}
