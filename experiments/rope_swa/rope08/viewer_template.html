@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>0.8B · Partial RoPE 逐头测量</title>
+<style>
+:root{color-scheme:light;--ink:#1b3043;--sub:#506577;--rule:#d3dfe4;--teal:#00695f;--blue:#40559b;--tealbg:#e6f5f1;--bluebg:#edf0fc;--mono:"SFMono-Regular",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f4f7f8;font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1360px,96%);margin:auto;padding:24px 0 40px}
+h1,h2,p{margin:0}h1{font-size:24px;line-height:1.3;letter-spacing:-.3px}h2{font-size:16px;font-weight:620}
+button,select{font:inherit;background:white;color:inherit;cursor:pointer;border:1px solid var(--rule);border-radius:6px;min-height:34px}
+button{padding:4px 12px}select{min-width:0;max-width:100%;padding:4px 8px;text-overflow:ellipsis}
+button:disabled{opacity:.38;cursor:default}
+button:not(:disabled):hover{background:#eef3f4;border-color:#859fac}
+button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #4b87ba;outline-offset:2px}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600}
+.row,header,.bar,.title,.meta,.choose{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+header,.bar,.title,.meta{justify-content:space-between}
+header{margin-bottom:16px}
+.sub,small,.meta,.note,.foot,details p{font-size:13px;color:var(--sub)}
+.controls,.panel,details{background:white;border:1px solid var(--rule);border-radius:12px;min-width:0}
+.controls{padding:15px 16px;display:grid;gap:11px}
+.choose{display:grid;grid-template-columns:70px minmax(0,1fr) 36px 36px}
+.choose button{font-size:19px;padding:0}
+.label,label{font-weight:600}
+.meta{background:#f3f6f8;border-radius:6px;padding:8px 12px;gap:3px 15px;overflow-wrap:anywhere}
+.meta strong{white-space:pre-wrap;color:var(--ink)}
+.line{display:grid;grid-template-columns:70px 1fr;gap:9px;align-items:center}
+.grid{display:grid;gap:4px;grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
+#layers{--cols:20}#heads{--cols:24}
+.grid button{padding:3px 0;border-radius:5px;min-width:0}
+#layers button{background:var(--tealbg);color:var(--teal);border-color:#cce4db}
+#layers .wide{background:var(--bluebg);color:var(--blue);border-color:#d1d8ef}
+#layers button:hover{border-color:currentColor}
+#layers [aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}
+#layers .wide[aria-pressed=true]{background:var(--blue);color:white;border-color:var(--blue)}
+.bar{margin:16px 0 12px}.bar small{margin-right:3px}
+.sw{color:var(--teal)}.gl{color:var(--blue)}.sw,.gl{font-weight:600}
+.navlink{display:none;color:var(--blue)}
+#results{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.panel{overflow:hidden;scroll-margin:10px}
+.title{padding:9px 12px;min-height:52px;background:var(--tealbg);color:var(--teal)}
+#cross .title,#single.global .title{background:var(--bluebg);color:var(--blue)}
+.title button{font-size:12px;min-height:30px}
+.title select{font-size:13px;max-width:160px;min-height:30px}
+.note{padding:8px 12px;line-height:1.55;border-bottom:1px solid var(--rule)}
+.scroll{max-width:100%;overflow:auto}
+#single.dims .scroll{max-height:690px}
+table{width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;text-align:right}
+th,td{border-bottom:1px solid #e7edef;padding:5px 10px}
+th{position:sticky;top:0;z-index:2;font-size:12px;font-weight:550;color:var(--sub);background:#fafbfc}
+td{font:13px/1.55 var(--mono);letter-spacing:-.15px;height:32px}
+tr:last-child td{border:none}
+td:first-child,th:first-child{text-align:center}
+td.mode,th.mode{text-align:left}
+td.mode{font-weight:550;font-size:12px}
+td.val{font-weight:580;background-image:linear-gradient(to right,var(--color,#c6e9df) var(--w),transparent var(--w));background-size:calc(100% - 10px) calc(100% - 6px);background-position:center;background-repeat:no-repeat}
+td button{min-height:22px;border:none;background:none;padding:0 4px;color:var(--teal);text-decoration:underline;text-underline-offset:3px;font-weight:600}
+#cross td button{color:var(--blue)}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#f0f5f7}
+tr.chosen{background:#fff6de}
+tr.chosen td:first-child{box-shadow:inset 3px 0 #d98321}
+tr.peak td:first-child button,td.top{color:#965408;font-weight:650}
+.foot{background:#fafbfc;padding:10px 12px;line-height:1.7;border-top:1px solid var(--rule)}
+.foot strong{color:var(--ink);font-weight:600}
+#help{margin:12px 2px;color:var(--sub);font-size:13px}
+details{padding:10px 14px;font-size:13px}summary{cursor:pointer;font-weight:600}
+details p{margin:7px 0 2px}details strong{color:var(--ink)}
+[hidden]{display:none!important}
+@media(max-width:1250px){td,th{padding:5px}td{font-size:12px}}
+@media(max-width:1030px){
+  #results{grid-template-columns:minmax(0,1fr)}.navlink{display:inline}
+  #layers{--cols:10}#heads{--cols:12}td,th{padding:5px 10px}td{font-size:13px}
+}
+@media(max-width:610px){
+  main{width:calc(100% - 20px);padding-top:14px}h1{font-size:20px}
+  header{margin-bottom:10px;gap:5px}.controls{padding:10px;gap:9px}
+  .choose{grid-template-columns:minmax(0,1fr) 36px 36px;gap:6px}
+  .choose label{grid-column:1/-1}
+  .line{grid-template-columns:38px 1fr;gap:4px}.grid{gap:3px}.grid button{font-size:12px}
+  #heads{--cols:6}#layers{--cols:10}
+  .meta{padding:7px 9px}.sub,small,.meta,.note,.foot,#help{font-size:12px}
+  .bar{margin:12px 0 9px;gap:6px}.bar button{font-size:13px;padding:4px 9px}
+  .title{padding:8px 10px;gap:6px}h2{font-size:14px}
+  .title select{max-width:120px}
+  td,th,td.mode{font-size:12px;padding:5px 4px}td button{padding:0 2px}
+}
+@media(max-width:410px){
+  .grid button{font-size:11px}td,th,td.mode{font-size:11px;letter-spacing:-.4px;padding:5px 2px}
+  #layers{--cols:5}
+}
+@media(pointer:coarse){button,select{min-height:40px}td button{min-height:28px}}
+</style>
+</head>
+<body>
+<noscript>请启用 JavaScript 查看离线数据。</noscript>
+<main>
+<header>
+  <h1>0.8B　Partial RoPE 逐头测量</h1>
+  <p class="sub">20 层　·　24 个 Q 头 / 4 个 KV 头　·　每头 128 维</p>
+</header>
+<section aria-label="选择观测条件" class="controls">
+  <div class="choose">
+    <label for="pair">观测样本</label>
+    <select id="pair"></select>
+    <button type="button" id="prev" aria-label="上一个样本">‹</button>
+    <button type="button" id="next" aria-label="下一个样本">›</button>
+  </div>
+  <div class="meta" id="meta" aria-live="polite"></div>
+  <div class="line"><div class="label">层</div><div id="layers" class="grid" role="group" aria-label="选择层"></div></div>
+  <div class="line"><div class="label">Q 头</div><div id="heads" class="grid" role="group" aria-label="选择 Query 头"></div></div>
+</section>
+<nav class="bar" aria-label="切换表格">
+  <div class="row">
+    <button id="rope" aria-pressed="true">RoPE · 16 个频率</button>
+    <button id="dims" aria-pressed="false">NoPE · 96 个坐标</button>
+  </div>
+  <div class="row">
+    <small><span class="sw">SWA</span>　回看 512　·　<span class="gl">Global</span>　同文段全局</small>
+    <a class="navlink" href="#cross">跨层对照 ↓</a>
+  </div>
+</nav>
+<div id="results">
+  <section class="panel" id="single">
+    <div class="title"><h2 id="here"></h2><button id="saveHere">导出本头 CSV</button></div>
+    <p class="note" id="hereNote"></p>
+    <div class="scroll"><table id="headTable" aria-labelledby="here"></table></div>
+    <div class="foot" id="hereFoot"></div>
+  </section>
+  <section class="panel" id="cross">
+    <div class="title">
+      <div class="row"><h2 id="across">逐层对照</h2><select id="item" aria-label="对照项"></select></div>
+      <button id="saveCross">导出 20 层 CSV</button>
+    </div>
+    <p class="note" id="crossNote"></p>
+    <div class="scroll"><table id="crossTable" aria-labelledby="across"></table></div>
+    <div class="foot" id="crossFoot"></div>
+  </section>
+</div>
+<p id="help"></p>
+<details>
+  <summary>样本、计算和读表说明</summary>
+  <p><strong>位置与编号</strong>　Query 在 m，Key 在 n，距离 d = m − n。全局层为第 4、8、12、16、20 层。所有层均遵守因果掩码及文段边界。Q 头 h 对应 KV 头 ⌊h/6⌋。层号从 1 开始，其余索引从 0 开始。</p>
+  <p><strong>旋转项</strong>　i 对应坐标 (i, i+16)，θᵢ = 100000<sup>−i/16</sup>，单位为弧度 / token。Q、K 取每头归一化后、RoPE 前的值。记 A = q₁k₁ + q₂k₂，B = q₁k₂ − q₂k₁。振幅 C = √(A²+B²)，a 取 atan2(B,A) 在 (0,2π] 的相位除以 θᵢ，单位为 token。相位为零时取完整周期，振幅为零时 a 记为 NA。</p>
+  <p><strong>汇总</strong>　32 行样本中每个可见位置对等权。先分别平均 A、B，再求 C、a。ρ 是该 C 与逐对振幅均值的比值。ρ 越接近 1，按振幅加权的相位越一致。不能用平均系数和一个平均距离求真实平均总分。</p>
+  <p><strong>单对</strong>　固定相同的 token 出现位置，旋转项为 Cᵢ cos[θᵢ(d − aᵢ)]。所有旋转项之和与未旋转的 96 维乘积之和相加，再除以 √128，得到 softmax 前的分数。每个样例在所有层均可见。</p>
+  <p><strong>逐层对照</strong>　同一 Q 头号用于比较不同层的数值，各层的权重和功能可以不同。主频 i 指该层该头 C 最大的频率编号。悬停数字或导出 CSV 可查看完整精度。␠、↵、⇥ 分别表示空格、换行、制表符。</p>
+</details>
+</main>
+__ROPE08_DATA__
+<script>
+"use strict";
+(() => {
+const $=id=>document.getElementById(id);
+const {pairs,counts,theta,summary,fixed}=JSON.parse($("catalog").textContent);
+const little=new Uint8Array(new Uint16Array([1]).buffer)[0]===1;
+const num=(v,n=6)=>Number.isFinite(v)?String(+v.toPrecision(n)):"NA";
+const full=v=>Number.isFinite(v)?String(v):"NA";
+const shown=s=>s.replaceAll(" ","␠").replaceAll("\n","↵").replaceAll("\r","␍").replaceAll("\t","⇥");
+const kind=l=>l%4===3?"Global":"SWA";
+const asCount=n=>n.toLocaleString("en-US");
+const small=()=>window.matchMedia("(max-width:1030px)").matches;
+const node=(tag,value,cls)=>{
+  const e=document.createElement(tag);
+  if(value!=null)e.textContent=value;
+  if(cls)e.className=cls;
+  return e;
+};
+const option=(id,value,label)=>{
+  const o=node("option",label);o.value=value;$(id).append(o);
+};
+let sample=-1,layer=1,head=0,rot=true,freq=7,dim=32,data,hereRows,crossRows;
+function choose(i){
+  const bytes=atob($("block"+i).textContent),buf=new Uint8Array(bytes.length);
+  for(let k=0;k<bytes.length;k++)buf[k]=bytes.charCodeAt(k);
+  if(!little)for(let k=0;k<bytes.length;k+=8)buf.subarray(k,k+8).reverse();
+  const all=new Float64Array(buf.buffer);
+  let offset=0;
+  data={};
+  for(const [key,n] of Object.entries(i<0?summary:fixed)){
+    data[key]=all.subarray(offset,offset+480*n);
+    offset+=480*n;
+  }
+  if(offset!==all.length)throw Error("样例数据长度异常");
+  sample=i;
+  render();
+}
+function read(key,l,j=0){
+  const width=(sample<0?summary:fixed)[key];
+  return data[key][(l*24+head)*width+j];
+}
+function peak(l){
+  let best=0;
+  for(let i=1;i<16;i++)if(read("C",l,i)>read("C",l,best))best=i;
+  return best;
+}
+function record(l,index){
+  const p=pairs[sample],r={model:"partial08",sample:p?p.pair_id:"summary",layer:l+1,
+     attention:kind(l),head,kv_head:Math.floor(head/6),n_pairs:p?1:counts[l],peak_i:peak(l),
+     nope_sum:read("nope_sum",l)};
+  if(p)Object.assign(r,{source:p.source,row:+p.row,m:+p.m,n:+p.n,distance:+p.distance,q_id:+p.q_id,k_id:+p.k_id,
+                        rope_dot:read("rope_dot",l),logit:read("logit",l)});
+  if(rot){
+    const i=index;
+    Object.assign(r,{i,theta:theta[i],C:read("C",l,i),a:read("a",l,i),period:2*Math.PI/theta[i],j1:i,j2:i+16});
+    if(p)r.rotated_term=r.C===0?0:r.C*Math.cos(r.theta*(r.distance-r.a));
+    else Object.assign(r,{rho:read("rho",l,i),mean_C:read("mean_C",l,i),A:read("A",l,i),B:read("B",l,i)});
+  }else{
+    r.j=index;
+    const product=read("qk",l,index-32);
+    if(p)r.qk=product;
+    else Object.assign(r,{mean_qk:product,mean_abs_qk:read("abs_qk",l,index-32)});
+  }
+  return r;
+}
+function makeControls(){
+  option("pair",-1,"汇总 · 32 行验证样本的全部可见位置对");
+  pairs.forEach((p,i)=>option("pair",i,[p.pair_id,p.category,"K "+shown(p.k_text)+" → Q "+shown(p.q_text),"d = "+p.distance].join("　·　")));
+  for(let l=0;l<20;l++){
+    const b=node("button",l+1,l%4===3?"wide":"");
+    b.setAttribute("aria-label","第 "+(l+1)+" 层 "+kind(l));
+    b.title=kind(l);b.onclick=()=>{layer=l;render()};$("layers").append(b);
+  }
+  for(let h=0;h<24;h++){
+    const b=node("button",h);b.setAttribute("aria-label","Q "+h);b.title="KV "+Math.floor(h/6);
+    b.onclick=()=>{head=h;render()};$("heads").append(b);
+  }
+  $("prev").onclick=()=>{if(sample>=0)choose(sample-1)};
+  $("next").onclick=()=>{if(sample+1<pairs.length)choose(sample+1)};
+  $("pair").onchange=()=>choose(+$("pair").value);
+  $("rope").onclick=()=>{if(!rot){rot=true;setItem();render()}};
+  $("dims").onclick=()=>{if(rot){rot=false;setItem();render()}};
+  $("item").onchange=()=>{if(rot)freq=+$("item").value;else dim=+$("item").value;render()};
+  $("saveHere").onclick=()=>save(hereRows,false);
+  $("saveCross").onclick=()=>save(crossRows,true);
+  setItem();
+}
+function setItem(){
+  $("item").replaceChildren();
+  if(rot)theta.forEach((_,i)=>option("item",i,"频率 i = "+i));
+  else for(let j=32;j<128;j++)option("item",j,"坐标 j = "+j);
+}
+function save(records,cross){
+  const first=rot?["i","theta","C","a"]:["j",sample<0?"mean_qk":"qk"];
+  const cols=[...new Set([...(cross?["layer","head"]:[]),...first,...Object.keys(records[0])])];
+  function cell(x){
+    if(typeof x==="number")return full(x);
+    let s=String(x??"");
+    if(/^[=+@-]/.test(s))s="'"+s;
+    return '"'+s.replaceAll('"','""')+'"';
+  }
+  const text=[cols.join(","),...records.map(r=>cols.map(k=>cell(r[k])).join(","))].join("\r\n");
+  const url=URL.createObjectURL(new Blob(["\ufeff",text,"\r\n"],{type:"text/csv;charset=utf-8"}));
+  const link=node("a");
+  link.href=url;
+  link.download=["partial08",records[0].sample,"H"+head,cross?(rot?"i"+freq:"j"+dim):"L"+(layer+1),rot?"rope":"nope"].join("_")+".csv";
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),5000);
+}
+function displayTable(id,records,cross){
+  const p=pairs[sample],key=rot?"C":p?"qk":"mean_qk";
+  const scale=Math.max(...records.map(r=>Math.abs(r[key])));
+  const table=$(id);table.replaceChildren();
+  const fields=cross?["层","模式"]:rot?["i","θᵢ"]:["j"];
+  if(rot)fields.push(...(cross?["主频 i"]:[]),"Cᵢ","aᵢ",p?"旋转项":"ρᵢ");
+  else fields.push(...(p?["qⱼkⱼ"]:["E[qⱼkⱼ]","E[|qⱼkⱼ|]"]));
+  const header=table.createTHead().insertRow(),body=table.createTBody();
+  fields.forEach(name=>{
+    const th=node("th",name,name==="模式"?"mode":"");th.scope="col";header.append(th);
+  });
+  for(const r of records){
+    const tr=body.insertRow();
+    const selected=cross?r.layer===layer+1:rot?r.i===freq:r.j===dim;
+    if(selected)tr.classList.add("chosen");
+    if(rot&&!cross&&r.peak_i===r.i)tr.classList.add("peak");
+    const ix=cross?r.layer:rot?r.i:r.j;
+    const button=node("button",ix);
+    button.setAttribute("aria-label",cross?"查看第 "+ix+" 层":"逐层对照 "+(rot?"频率 ":"坐标 ")+ix);
+    tr.insertCell().append(button);
+    tr.onclick=()=>{
+      if(cross)layer=ix-1;else if(rot)freq=ix;else dim=ix;
+      render();
+      const dest=cross?"single":"cross";
+      if(small())$(dest).scrollIntoView({block:"start"});
+      const focus=cross?$("headTable").querySelector(".chosen button"):$("item");
+      focus.focus({preventScroll:true});
+    };
+    function value(v,digits=6,bar=false,hint=""){
+      const td=tr.insertCell();
+      td.textContent=num(v,digits);td.title=full(v)+hint;
+      if(bar&&scale>0){
+        td.className="val";
+        td.style.setProperty("--w",100*Math.abs(v)/scale+"%");
+        td.style.setProperty("--color",v<0?"#ffdac1":cross?"#d1ddfc":"#c6e9df");
+      }
+    }
+    if(cross){
+      const m=tr.insertCell();m.textContent=r.attention;m.className="mode "+(r.attention==="SWA"?"sw":"gl");
+    }
+    if(rot){
+      if(cross){const t=tr.insertCell();t.textContent=r.peak_i;if(r.peak_i===freq)t.className="top"}
+      else value(r.theta,6,false,"　坐标 ("+r.j1+", "+r.j2+")");
+      value(r.C,6,true,p?"":"　单对 C 均值 "+full(r.mean_C));
+      value(r.a,7,false,"　周期 "+num(r.period,8));
+      value(p?r.rotated_term:r.rho,5);
+    }else{
+      value(r[key],7,true);
+      if(!p)value(r.mean_abs_qk,7);
+    }
+  }
+  if(!cross){
+    const box=table.parentElement,chosen=table.querySelector(".chosen");
+    if(!rot){
+      const y=chosen.getBoundingClientRect().top-box.getBoundingClientRect().top;
+      if(y<34||y+34>box.clientHeight)box.scrollTop+=y-box.clientHeight/2;
+    }else box.scrollTop=0;
+  }
+}
+function render(){
+  const p=pairs[sample],index=rot?freq:dim;
+  $("prev").disabled=sample<0;$("next").disabled=sample===pairs.length-1;
+  $("pair").value=sample;$("item").value=index;
+  for(const [id,n] of [["layers",layer],["heads",head]])Array.from($(id).children).forEach((b,i)=>b.setAttribute("aria-pressed",n===i));
+  $("rope").setAttribute("aria-pressed",rot);$("dims").setAttribute("aria-pressed",!rot);
+  $("meta").replaceChildren();
+  if(p)$("meta").append(node("strong","K  "+shown(p.k_text)+"  (n="+p.n+", ID "+p.k_id+")　→　Q  "+shown(p.q_text)+"  (m="+p.m+", ID "+p.q_id+")"),
+     node("span",p.pair_id+"　·　"+p.source+" 行 "+p.row+"　·　距离 "+p.distance+" token"));
+  else $("meta").append(node("strong","每个头的可见对数"),node("span","SWA　"+asCount(counts[0])+"　　Global　"+asCount(counts[3])));
+  const local=$("single");
+  local.classList.toggle("global",layer%4===3);
+  local.classList.toggle("dims",!rot);
+  $("here").textContent="第 "+(layer+1)+" 层 · "+kind(layer)+"　Q "+head+" / KV "+Math.floor(head/6);
+  $("across").textContent="Q "+head+" · 逐层对照";
+  hereRows=Array.from({length:rot?16:96},(_,k)=>record(layer,rot?k:k+32));
+  crossRows=Array.from({length:20},(_,l)=>record(l,index));
+  const r=hereRows[0];
+  $("hereNote").textContent=rot?"主频 i = "+r.peak_i+"　·　最大 C = "+num(hereRows[r.peak_i].C,7)+"　·　a 以 token 计":
+    "j = 32–127　·　"+(p?"单对逐维乘积":"带符号均值与绝对值均值")+"　·　未缩放";
+  $("crossNote").textContent=rot?"θ = "+num(theta[freq],8)+"　·　周期 "+num(2*Math.PI/theta[freq],7)+" token　·　坐标 ("+freq+", "+(freq+16)+")":
+    "比较同一头号的未旋转坐标 j = "+dim;
+  displayTable("headTable",hereRows,false);
+  displayTable("crossTable",crossRows,true);
+  $("hereFoot").replaceChildren(node("strong","NoPE 内积"+(p?"":"均值")+"　"+num(r.nope_sum,8)));
+  if(p)$("hereFoot").append(node("span","　·　RoPE 旋转后内积 "+num(r.rope_dot,8)+"　·　缩放后总分 "+num(r.logit,8)));
+  else $("hereFoot").append(node("span","　·　"+asCount(r.n_pairs)+" 个可见位置对"));
+  if(rot){
+    const chosen=crossRows.filter(row=>row.peak_i===freq);
+    const n=chosen.filter(row=>row.attention==="SWA").length;
+    $("crossFoot").textContent="Q "+head+" 中以 i = "+freq+" 为主频的层数　　SWA "+n+" / 15　·　Global "+(chosen.length-n)+" / 5";
+  }else{
+    const key=p?"qk":"mean_qk";
+    const best=crossRows.reduce((a,b)=>Math.abs(b[key])>Math.abs(a[key])?b:a);
+    $("crossFoot").textContent="该坐标的数值在第 "+best.layer+" 层绝对值最大，为 "+num(best[key],8)+"。";
+  }
+  $("help").textContent=rot?"点击频率编号可更换跨层对照项，点击层号可查看该层。两张表的色条各自以表内最大 C 为标尺。"+(p?"旋转项保留缩放前的数值。":"ρ 表示相位一致性。"):
+    "点击坐标编号可更换跨层对照项，点击层号可查看该层。橙色表示负值。色条长度按各表内最大绝对值缩放。";
+}
+makeControls();
+choose(-1);
+})();
+</script>
+</body>
+</html>

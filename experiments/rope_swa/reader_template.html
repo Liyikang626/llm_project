@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>RoPE 频率对照 · 0.1B</title>
+<style>
+:root{color-scheme:light;--ink:#172e3e;--muted:#526776;--rule:#d9e1e4;--paper:#fff;--soft:#f1f5f6;--p:#006d76;--pbg:#e4f3f2;--f:#a44912;--fbg:#fff0e1;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7f8;color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+button,select{font:inherit;color:inherit;border:1px solid var(--rule);border-radius:7px;background:var(--paper);min-height:34px;cursor:pointer}
+button{padding:4px 12px}select{min-width:0;max-width:100%;padding:5px 24px 5px 10px}
+button:not(:disabled):hover{background:var(--soft);border-color:#a9b7be}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible{outline:3px solid #3b8db9;outline-offset:2px}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:600}
+p,h1,h2{margin:0}
+main{width:min(1220px,96%);margin:0 auto;padding:26px 0 36px}
+.mast,.wrap,.line,.tabletop,.sub,.topbar,.freqinfo{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mast,.tabletop,.sub,.topbar{justify-content:space-between}
+.mast{margin-bottom:17px}
+.logo{display:flex;align-items:center;gap:12px}
+h1{font-size:26px;line-height:1.2;letter-spacing:-.6px;font-weight:650}
+h2{font-size:16px;font-weight:620}
+small,.small,.sub,.note{font-size:13px;color:var(--muted)}
+p.detail{font-size:12px;color:var(--muted)}
+.banner{font-size:13px;color:var(--muted);font-weight:500}
+.controls,.panel,.help{background:var(--paper);border:1px solid var(--rule);border-radius:12px;min-width:0}
+.controls{padding:15px 18px;display:grid;gap:12px}
+.pickers{display:grid;gap:18px;grid-template-columns:minmax(0,1.6fr) minmax(270px,1fr)}
+.picker{display:flex;align-items:center;gap:6px;min-width:0}
+.picker label,.legend{font-weight:600;flex-shrink:0;margin-right:5px}
+.picker select{flex:1;width:100%;text-overflow:ellipsis}
+.arrow{width:34px;padding:0;flex-shrink:0;font-size:18px;line-height:1}
+#pair{font-family:inherit}
+#meta{padding:10px 14px;background:var(--soft);border-radius:8px}
+#meta .stamp{font-weight:600;overflow-wrap:anywhere}
+#meta .sub{gap:3px 20px}
+#meta .pairline{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:15px;align-items:center;margin-top:6px}
+.context{overflow-wrap:anywhere;font:12px/1.55 var(--mono);white-space:pre-wrap;color:var(--muted);margin-top:3px}
+.token{font-family:var(--mono);font-size:14px;font-weight:600;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+mark{background:#fbe7b2;color:var(--ink);padding:1px 2px;border-radius:3px}
+.range{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.range button{min-width:34px;padding:3px 7px}
+#heads button:nth-child(3n+1):not(:first-child){margin-left:5px}
+#kv{font-size:12px;padding-left:4px;font-weight:500;color:var(--muted)}
+.topbar{margin:18px 0 12px;gap:10px}
+#views{display:flex;gap:5px;flex-wrap:wrap}
+#views button{font-size:14px}
+.exports,.exports button{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ink);font-weight:500;flex-wrap:wrap}
+#imageError{color:#9f3219;margin-bottom:8px}
+#period{font-family:var(--mono);font-size:13px}
+#freq{min-width:200px;font-family:var(--mono);font-size:13px}
+.freqinfo{margin-bottom:12px}
+#results{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+#results.single{grid-template-columns:minmax(0,1fr)}
+.panel{overflow:hidden}
+.tabletop{padding:12px 16px 10px;gap:2px 8px;min-height:54px}
+.partial .tabletop{color:var(--p);background:var(--pbg)}
+.full .tabletop{color:var(--f);background:var(--fbg)}
+.partial{--tone:var(--p);--bar:var(--pbg)}
+.full{--tone:var(--f);--bar:var(--fbg)}
+.tabletop small{font-size:12px;color:inherit}
+.tabletop h2{font-size:15px;white-space:nowrap}
+.scroller{max-width:100%;overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;line-height:1.5}
+td,th{padding:6px 12px;border-bottom:1px solid #e7edef}
+tr:last-child td{border-bottom:0}
+th{font-size:13px;color:var(--muted);font-weight:550;background:#fafbfc}
+td{font-family:var(--mono);font-size:13px;letter-spacing:-.15px}
+th:first-child,td:first-child{text-align:center;width:9%}
+td:first-child{color:var(--tone);font-weight:650}
+td.amp{font-weight:560;color:var(--tone);background-image:linear-gradient(to right,var(--bar) var(--w),transparent var(--w));background-size:var(--bar-width,calc(100% - 12px)) calc(100% - 10px);background-position:6px center;background-repeat:no-repeat}
+td.rho{color:var(--muted)}
+td.rest{font-weight:500}
+td button{min-height:23px;border:0;background:none;color:inherit;font-family:inherit;font-size:inherit;font-weight:inherit;padding:0 6px;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:3px}
+tbody tr{cursor:pointer}
+tbody tr:hover,tbody tr.focus{background:#f2f7f9}
+tbody tr.chosen{background:#f0f4f6;box-shadow:inset 3px 0 var(--tone)}
+#instruction{margin-top:10px;line-height:1.75}
+#tail{display:flex;justify-content:space-between;align-items:center;gap:4px 18px;flex-wrap:wrap;padding:12px 4px;font-size:13px;color:var(--muted)}
+#tail strong{color:var(--p);font-family:var(--mono);font-weight:600}
+.help{padding:12px 16px;font-size:13px;margin-top:6px}
+.help summary{cursor:pointer;font-weight:600}
+.help p{margin:6px 0 2px;color:var(--muted)}
+.formula{color:var(--ink);font-weight:600}
+[hidden]{display:none!important}
+noscript{padding:16px;display:block;text-align:center}
+@media(max-width:1080px){
+td,th{padding:6px 8px}td{font-size:12.5px}
+.controls .line{gap:6px}.range{gap:3px}#heads button:nth-child(3n+1):not(:first-child){margin-left:3px}
+}
+@media(max-width:960px){
+#results{grid-template-columns:minmax(0,1fr)}
+.pickers{grid-template-columns:minmax(0,1fr);gap:8px}.controls>.wrap{align-items:flex-start;flex-direction:column;gap:8px}
+.picker label,.legend{width:65px}.line{width:100%;flex-wrap:nowrap}.range{flex-wrap:wrap}
+td,th{padding:6px 12px}td{font-size:13px}
+}
+@media(max-width:620px){
+main{padding-top:16px;width:calc(100% - 20px)}h1{font-size:22px}.mast{gap:6px;margin-bottom:12px}
+.logo svg{width:34px;height:34px}.controls{padding:10px;gap:10px}.picker{flex-wrap:wrap;gap:4px}.picker label{width:100%;font-size:13px}.legend{width:38px;font-size:13px;margin-right:2px}.range button{min-width:0;padding:4px 0}.line{align-items:flex-start}.legend{margin-top:5px}.range{flex:1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}#heads button:nth-child(3n+1):not(:first-child){margin-left:0}
+#kv{margin-top:5px}.topbar{margin:14px 0 10px}.arrow{width:32px}
+#meta{padding:8px 10px}#meta .pairline{grid-template-columns:minmax(0,1fr);gap:5px}#meta .pairline>span{display:none}
+#views{width:100%;display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}#views button{font-size:13px;padding:4px 3px}
+.freqinfo{gap:6px}.freqinfo select{flex:1}.tabletop{min-height:0;padding:9px 10px}
+td,th{font-size:12px;padding:6px 5px}td button{padding:0 3px}td.amp{background-position:2px center}
+.small,.sub,.note,.banner,small{font-size:12px}
+}
+@media(max-width:400px){td,th{font-size:11px;padding:6px 3px}td{letter-spacing:-.35px}#kv{padding:0}}
+@media(pointer:coarse){button,select{min-height:40px}td button{min-height:28px}.arrow{width:40px}}
+@media(max-width:420px){.exports button{font-size:12px;padding:3px 6px}.exports svg{display:none}}
+@media print{body{background:#fff}.exports,.arrow,.help,#views{display:none}main{width:100%;padding:0}#results{display:block}.panel{margin-bottom:12px;break-inside:auto}td,th{font-size:11px;padding:3px 6px}.scroller{overflow:visible}tr{break-inside:avoid}}
+</style>
+</head>
+<body>
+<noscript>请启用 JavaScript 以查看内嵌的实验数据。</noscript>
+<main>
+  <div class="mast">
+    <div class="logo">
+      <svg width="42" height="42" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" fill="#172e3e" rx="11"/><path d="M6 22 Q14 0 22 22 T38 22" stroke="#7ce0db" stroke-width="2.8" fill="none" stroke-linecap="round"/><path d="M6 22 Q14 44 22 22 T38 22" stroke="#ffc78d" stroke-width="2.8" fill="none" stroke-linecap="round"/></svg>
+      <h1>RoPE 频率对照</h1>
+    </div>
+    <p class="banner">0.1B &nbsp;·&nbsp; 6 层 &nbsp;·&nbsp; 12 Q / 4 KV &nbsp;·&nbsp; 每头 128 维</p>
+  </div>
+  <section class="controls" aria-label="选择观测条件">
+    <div class="pickers">
+      <div class="picker">
+        <label for="pair">观测样本</label>
+        <select id="pair"></select>
+        <button id="prev" class="arrow" aria-label="上一个样本">‹</button>
+        <button id="next" class="arrow" aria-label="下一个样本">›</button>
+      </div>
+      <div class="picker" id="modelPicker">
+        <label for="model">Partial</label>
+        <select id="model">
+          <option value="baseline">原始 baseline</option>
+          <option value="partial">配套消融 · seed 42</option>
+        </select>
+      </div>
+    </div>
+    <div id="meta" aria-live="polite"></div>
+    <div class="wrap" style="justify-content:space-between">
+      <div class="line"><span class="legend">层</span><div class="range" id="layers" role="group" aria-label="层编号"></div></div>
+      <div class="line"><span class="legend">Q 头</span><div class="range" id="heads" role="group" aria-label="Q 头编号"></div><span id="kv"></span></div>
+    </div>
+  </section>
+  <div class="topbar">
+    <div id="views" role="group" aria-label="查看方式">
+      <button data-view="matched">同频对照</button>
+      <button data-view="full">Full 全频率</button>
+      <button data-view="layers">逐层比较</button>
+    </div>
+    <div class="exports">
+      <button id="image"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2" width="13" height="12" rx="1.5"/><circle cx="5" cy="5.5" r="1"/><path d="M2 12l3-3 3 2 3-4 3.5 4"/></svg>导出本层 12 头 PNG</button>
+      <button id="export"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8m-3-3 3 3 3-3M2 10v4h12v-4"/></svg>导出当前表格 CSV</button>
+    </div>
+  </div>
+  <p id="imageError" role="alert" hidden></p>
+  <div id="freqrow" class="freqinfo" hidden>
+    <label for="freq">频率</label>
+    <select id="freq"></select><span id="period"></span>
+  </div>
+  <div id="results"></div>
+  <p id="instruction" class="note"></p>
+  <div id="tail"></div>
+  <details class="help">
+    <summary>如何读这张表</summary>
+    <p><span class="formula">位置和配对</span>　同一文段内，位置 m 的 Query 访问位置 n 的 Key，m ≥ n。层号从 1 开始，头、行、位置和频率编号从 0 开始。每 3 个连续的 Q 头共享 1 个 KV 头。第 4 层可看当前文段中截至自身的全部位置，其余层最多向前 512 个位置并包含自身。</p>
+    <p><span class="formula">频率 θᵢ</span>　单位为弧度 / token。Partial 的第 i 对维度是 (i, i+16)，Full 的第 j 对维度是 (j, j+64)。两者基数均为 100000，因此 θᵢᴾ = θ₄ᵢᶠ。相同编号的头仅用于对照，功能未必对应。</p>
+    <p><span class="formula">振幅 Cᵢ</span>　对 QK 归一化后、RoPE 前的两维向量，A = q₁k₁ + q₂k₂，B = q₁k₂ − q₂k₁。单对 C = √(A²+B²)。汇总时先对所有可见 token 对等权平均 A、B，再计算 C 和 a。ρ 为汇总 C 除以单对 C 的平均值，越接近 1 表示按振幅加权的相位越一致。ρ 接近 0 时汇总相位容易受扰动。</p>
+    <p><span class="formula">峰位 aᵢ</span>　把 atan2(B,A) 归到 (0,2π] 后除以 θ，单位为 token。a 是连续峰位，并不要求是整数。对于周期 T = 2π / θ，同相时 a = T，靠近 T 的峰也接近零位移。C 为 0 时 a 记为 NA。若峰位超过上下文或窗口长度，该峰可能无法直接观测。</p>
+    <p><span class="formula">未旋转项</span>　Partial 还需加上后 96 维内积。表中各项均未除以 √128。汇总的 C 和 a 描述平均系数，不能直接替代不同实际距离的平均注意力分数。</p>
+    <p><span class="formula">精度</span>　表格按有效数字显示。数字的悬浮提示和 CSV 保留底层数值。单个 token 的空格、换行、制表符分别记为 ␠、↵、⇥。</p>
+  </details>
+</main>
+<script type="application/json" id="measurements">__ROPE_DATA__</script>
+<script>
+"use strict";
+(() => {
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("measurements").textContent);
+$("measurements").remove();
+const {pairs, theta, counts} = data;
+const pair=$("pair"), model=$("model"), freq=$("freq"), host=$("results");
+let layer=0, head=0, view="matched", selection=-1, active=0, exported=[];
+const little = new Uint8Array(new Uint16Array([1]).buffer)[0]===1;
+const decoded = {};
+function numbers(kind,key) {
+  const name=kind+"."+key;
+  if(!decoded[name]){
+    const buf=Uint8Array.from(atob(data[kind][key]), c=>c.charCodeAt(0));
+    if(!little) for(let p=0;p<buf.length;p+=8)buf.subarray(p,p+8).reverse();
+    decoded[name]=new Float64Array(buf.buffer);
+    delete data[kind][key];
+  }
+  return decoded[name];
+}
+function read(mode,field,l,i=0,h=head){
+  const single=selection>=0;
+  const width=field==="rest"?1:mode==="full"?64:16;
+  const p=single?selection:0;
+  return numbers(single?"fixed":"summary",mode+"_"+field)[((p*6+l)*12+h)*width+i];
+}
+function fmt(n,d=6){
+  if(!Number.isFinite(n))return "NA";
+  if(n===0)return "0";
+  return String(Number(n.toPrecision(d)));
+}
+const raw=n=>Number.isFinite(n)?String(n):"NA";
+const visible=s=>s.replaceAll(" ","␠").replaceAll("\n","↵").replaceAll("\t","⇥").replaceAll("\r","␍");
+function elem(tag,text,cn) {
+  const el=document.createElement(tag);
+  if(cn)el.className=cn;
+  if(text!=null)el.textContent=text;
+  return el;
+}
+function option(parent,text,value){
+  const item=elem("option",text);
+  item.value=String(value);parent.append(item);
+}
+const scope=data.rowCount?data.rowCount+" 行验证数据":"验证样本";
+option(pair,scope+"汇总 · 所有可见 token 对",-1);
+pairs.forEach((r,j)=>option(pair,[r.pair_id, r.category, "K "+visible(r.k_text)+" → Q "+visible(r.q_text),"Δ "+r.distance].join(" · "), j));
+theta.forEach((t,j)=>option(freq,"F "+j+(j%4===0?" ↔ P "+j/4:"")+"   ·   "+fmt(t),j));
+function buttons(id,n,offset,action) {
+  for(let i=0;i<n;++i){
+    const b=elem("button",i+offset);
+    b.onclick=()=>{action(i);render()};
+    $(id).append(b);
+  }
+}
+buttons("layers",6,1,i=>layer=i);
+buttons("heads",12,0,i=>head=i);
+function changeSample(k){selection=k;pair.value=String(k);render()}
+$("prev").onclick=()=>changeSample(selection-1);
+$("next").onclick=()=>changeSample(selection+1);
+pair.onchange=()=>changeSample(+pair.value);
+model.onchange=()=>render();
+freq.onchange=()=>{active=+freq.value;render()};
+for(const b of $("views").children)b.onclick=()=>{view=b.dataset.view;render()};
+function context(r,side){
+  const key=side==="k", token=r[side+"_text"], text=r[side+"_context"];
+  const box=elem("div");
+  const label=elem("div",null,"wrap");
+  label.append(elem("b",key?"Key":"Query"),elem("span",visible(token),"token"),elem("small",(key?"n = "+r.n:"m = "+r.m)+"  ·  ID "+r[side+"_id"]));
+  box.append(label);
+  if(!text)return box;
+  const context=elem("p",null,"context"),needle="【"+token+"】",j=text.indexOf(needle);
+  if(j<0)context.textContent=text;
+  else context.append(text.slice(0,j),elem("mark",visible(token)),text.slice(j+needle.length));
+  box.append(context);
+  return box;
+}
+function meta(){
+  const box=$("meta");box.replaceChildren();
+  const line=elem("div",null,"sub");box.append(line);
+  const mask=view==="layers"?"第 4 层为文段内全局因果，其他层最多回看 512 个位置":
+    layer===3?"同文段全局因果":"同文段 0 ≤ m − n ≤ 512";
+  if(selection<0){
+    line.append(elem("span",(view==="layers"?"选中":"")+"第 "+(layer+1)+" 层 · "+counts[layer].toLocaleString("en-US")+" 对 / 头","stamp"),
+    elem("span",mask+"  ·  先平均 A、B，再求 C、a  ·  ρ 为相位一致性"));
+    if(data.tokenCount)line.firstChild.title=scope+" · "+data.tokenCount.toLocaleString("en-US")+" 个输入 token";
+  }else{
+    const r=pairs[selection],row=elem("div",null,"pairline");
+    line.append(elem("span",r.pair_id+"  ·  "+r.category+"  ·  "+r.source+"  ·  行 "+r.row,"stamp"),
+                elem("span","m − n = "+r.distance+"  ·  "+mask));
+    row.append(context(r,"k"),elem("span","→","small"),context(r,"q"));
+    box.append(row);
+  }
+}
+function makeRow(mode,l,j){
+  const i=mode==="full"?j:j/4;
+  const x={i,j,mode,l,t:theta[j],c:read(mode,"C",l,i),a:read(mode,"a",l,i)};
+  if(selection<0)x.rho=read(mode,"rho",l,i);
+  if(mode!=="full")x.rest=read(mode,"rest",l);
+  return x;
+}
+function panel(mode){
+  const partial=mode!=="full", cross=view==="layers";
+  const rows=cross?Array.from({length:6},(_,l)=>makeRow(mode,l,active)):
+    Array.from({length:view==="full"?64:16},(_,j)=>makeRow(mode,layer,view==="full"?j:4*j));
+  return {mode,partial,cross,rows};
+}
+function showPanel({mode,partial,cross,rows},scale){
+  const p=elem("section",null,"panel "+(partial?"partial":"full"));
+  const title=partial?(mode==="baseline"?"Partial · 原始 baseline":"Partial · 配套消融"):"Full · seed 42";
+  const hint=cross?("i = "+rows[0].i+"  ·  θ = "+fmt(rows[0].t,7)):
+    partial?"16 个频率  ·  前 32 维":view==="full"?"64 个频率  ·  全 128 维":"16 个对应频率  ·  每隔 4 项";
+  const bar=elem("div",null,"tabletop");
+  bar.append(elem("h2",title),elem("small",hint));p.append(bar);
+  const scroll=elem("div",null,"scroller"), table=elem("table");
+  table.setAttribute("aria-label",title+" "+hint);
+  const tr=table.createTHead().insertRow();
+  const labels=cross?["层","Cᵢ","aᵢ"]:["i","θᵢ","Cᵢ","aᵢ"];
+  if(selection<0)labels.push("ρᵢ");
+  if(cross&&partial)labels.push("96 维余项");
+  if(cross&&!partial&&selection<0)labels.push("可见对数");
+  labels.forEach(label=>{const th=elem("th",label);th.scope="col";tr.append(th)});
+  const body=table.createTBody();
+  for(const x of rows){
+    const row=body.insertRow(), target=cross?x.l:x.j;
+    row.dataset.target=target;
+    if(cross&&x.l===layer)row.classList.add("chosen");
+    const trigger=elem("button",cross?x.l+1:x.i);
+    trigger.setAttribute("aria-label",cross?"查看第 "+(x.l+1)+" 层":"逐层查看频率 "+x.i);
+    row.insertCell().append(trigger);
+    function cell(v,cn,d,tip) {
+      const td=row.insertCell();
+      if(cn)td.className=cn;
+      td.textContent=fmt(v,d);td.title=raw(v)+(tip||"");
+      return td;
+    }
+    if(!cross)cell(x.t,"",6);
+    const c=cell(x.c,"amp",6);
+    c.style.setProperty("--w",(scale>0?100*x.c/scale:0)+"%");
+    cell(x.a,"",7,"  ·  周期 "+fmt(2*Math.PI/x.t,8)+" token");
+    if(selection<0)cell(x.rho,"rho",4);
+    if(cross&&partial)cell(x.rest,"rest",6);
+    if(cross&&!partial&&selection<0)row.insertCell().textContent=counts[x.l].toLocaleString("en-US");
+    row.onclick=()=>{
+      if(cross){layer=x.l;view=active%4===0?"matched":"full"}
+      else{active=x.j;view="layers"}
+      render();
+      $("views").querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+      $("views").scrollIntoView({block:"nearest"});
+    };
+    for(const e of ["mouseenter","mouseleave"])row.addEventListener(e,()=>{
+      host.querySelectorAll('tr[data-target="'+target+'"]').forEach(el=>el.classList.toggle("focus",e==="mouseenter"));
+    });
+  }
+  scroll.append(table);p.append(scroll);host.append(p);
+}
+function sizeBars(){
+  const cols=Array.from(host.querySelectorAll("tbody tr:first-child .amp"));
+  if(cols.length)host.style.setProperty("--bar-width",Math.max(0,Math.min(...cols.map(x=>x.clientWidth))-12)+"px");
+}
+window.addEventListener("resize",sizeBars);
+function render(){
+  const cross=view==="layers", unmatched=cross&&active%4!==0, partialVisible=view!=="full"&&!unmatched;
+  $("prev").disabled=selection===-1;$("next").disabled=selection===pairs.length-1;
+  $("modelPicker").hidden=!partialVisible;
+  $("image").hidden=!partialVisible;
+  $("image").title="第 "+(layer+1)+" 层，当前 Partial 与 Full 的全部 12 个头和所有频率";
+  $("kv").textContent="KV "+Math.floor(head/3);
+  Array.from($("layers").children).forEach((b,i)=>b.setAttribute("aria-pressed",i===layer));
+  Array.from($("heads").children).forEach((b,i)=>b.setAttribute("aria-pressed",i===head));
+  Array.from($("views").children).forEach(b=>b.setAttribute("aria-pressed",b.dataset.view===view));
+  meta();
+  $("freqrow").hidden=!cross;freq.value=active;
+  $("period").textContent="T = "+fmt(2*Math.PI/theta[active],8)+" token"+(unmatched?"  ·  仅 Full 有此频率":"");
+  const panes=partialVisible?[panel(model.value),panel("full")]:[panel("full")];
+  exported=panes.flatMap(p=>p.rows);
+  const scale=Math.max(...exported.map(x=>x.c));
+  host.classList.toggle("single",panes.length===1);
+  host.replaceChildren();
+  panes.forEach(p=>showPanel(p,scale));
+  sizeBars();
+  $("instruction").textContent=(cross?"点击层号可返回该层的频率表。":"点击任意频率行可看该频率的 6 层结果。")+
+    (view==="matched"?"每行同频，Partial i 对应 Full 4i。":"")+
+    "C 的底色条按当前表格的最大振幅等比缩放。";
+  const tail=$("tail");tail.replaceChildren();
+  if(partialVisible&&!cross){
+    const v=read(model.value,"rest",layer),lbl=elem("span","Partial 后 96 维"+(selection<0?"平均":"")+"内积　");
+    const n=elem("strong",fmt(v,9));n.title=raw(v);lbl.append(n);tail.append(lbl);
+  }
+  tail.append(elem("span","θ 以弧度 / token 计　·　0 < a ≤ 2π / θ　·　a 以 token 计"));
+}
+function download(blob,filename){
+  const url=URL.createObjectURL(blob);
+  const a=elem("a");a.href=url;a.download=filename;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+// Preserve the six static sheets' KV grouping. The canvas stays below 16 MP.
+function drawSheet(canvas){
+  const margin=40,gap=14,mid=32,table=490,group=table*3+gap*2;
+  const top=240,row=27,band=44,col=34,kv=50,between=16;
+  const half=kv+2*(band+col)+between+80*row;
+  const W=canvas.width=2*margin+2*group+mid,H=canvas.height=top+half*2+24+110;
+  const ctx=canvas.getContext("2d",{alpha:false});
+  if(!ctx)throw new Error("canvas");
+  const ink="#162e40",sub="#435c6e",rule="#d2dfe5",paper="#fff";
+  const green="#006b61",blue="#354f9a";
+  const sans='"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+  const mono='Menlo,Consolas,"Liberation Mono",monospace';
+  const p=model.value, sample=pairs[selection], right=W-margin;
+  const original=p==="baseline";
+  const partialName=original?"Partial · 原始 baseline":"Partial · 配套消融";
+  const partialFile=original?"baseline_0.1b_final.pt":"rope_0.1b_partial_seed42_3815steps_34639.pt";
+  const fullFile="rope_0.1b_full_seed42_3815steps_34641.pt";
+  const mask=layer===3?"同文段全局因果":"同文段 0 ≤ m − n ≤ 512";
+  const id=h=>String(h).padStart(2,"0");
+  function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+  function text(x,y,s,size,color=ink,weight=400,align="left",max=W,face=sans){
+    ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline="middle";
+    ctx.font=weight+" "+size+"px "+face;
+    ctx.fillText(s,x,y,max);
+  }
+  function num(v,d=6){
+    if(!Number.isFinite(v))return "NA";
+    if(!v)return "0";
+    const t=v.toFixed(Math.max(0,d-1-Math.floor(Math.log10(v))));
+    return t.length<=12?t:v.toExponential(d-1);
+  }
+  let maxC=0;
+  for(const mode of [p,"full"]){
+    for(let l=0;l<6;l++)for(let h=0;h<12;h++)for(let i=0;i<(mode==="full"?64:16);i++)
+      maxC=Math.max(maxC,read(mode,"C",l,i,h));
+  }
+  rect(0,0,W,H,paper);
+  rect(margin,20,group+mid/2,7,green);rect(W/2,20,group+mid/2,7,blue);
+  text(margin,60,"0.1B    /    RoPE     ·     "+(sample?sample.pair_id+"   /   "+sample.category:scope+"汇总"),26,green,650);
+  text(margin,115,"第 "+(layer+1)+" 层   各频率的振幅与峰值位置",44,ink,650,"left",900);
+  text(1030,60,sample?sample.source+"   ·   行 "+sample.row+"   ·   m − n = "+sample.distance:mask,24,sub,600);
+  const tokenInfo=sample?"K  "+visible(sample.k_text)+"  (n = "+sample.n+", ID "+sample.k_id+")     →     Q  "+visible(sample.q_text)+"  (m = "+sample.m+", ID "+sample.q_id+")":
+    counts[layer].toLocaleString("en-US")+" 个可见 token 对 / 查询头";
+  text(1030,114,tokenInfo,32,ink,600,"left",1420);
+  text(right,60,"基数 100,000   ·   12 Q / 4 KV",24,sub,600,"right");
+  text(right,114,sample?mask:"先平均 A 和 B，再合成 C 和 a",28,ink,600,"right",510);
+  rect(margin,159,right-margin,60,"#f2f7f9");
+  text(margin+16,189,"θᵢ   角频率（弧度 / token）",23,sub,500);
+  text(margin+430,189,"Cᵢ   "+(sample?"该位置对的振幅":"平均系数的合成振幅"),23,sub,500);
+  text(margin+850,189,"aᵢ   最小严格正峰位（token）",23,sub,500);
+  rect(margin+1330,176,37,10,"#99dbcc");rect(margin+1330,192,57,10,"#b2c4fa");
+  text(margin+1405,189,"色条长度正比于 √Cᵢ，六层最大振幅为 "+num(maxC),23,sub,500);
+  rect(margin+2210,176,6,26,green);
+  text(margin+2240,189,"绿标表示共有频率，Full 的编号是 Partial 的 4 倍",23,sub,500);
+  const edges=[36,186,335,480];
+  function drawTable(x,y,h,mode){
+    const full=mode==="full", n=full?64:16, tone=full?blue:green;
+    rect(x,y,table,band,tone);
+    text(x+10,y+band/2,"Q "+id(h),25,paper,650);
+    text(x+100,y+band/2,full?"Full · seed 42":partialName,22,paper,600,"left",254);
+    text(x+table-10,y+band/2,(n*2)+" / 128",20,paper,500,"right");
+    y+=band;
+    rect(x,y,table,col,full?"#ebeffb":"#e3f5f1");
+    ["i","θᵢ","Cᵢ","aᵢ"].forEach((s,j)=>text(x+edges[j],y+col/2,s,21,tone,600,"right",100,mono));
+    y+=col;
+    for(let i=0;i<n;i++){
+      const C=read(mode,"C",layer,i,h), a=read(mode,"a",layer,i,h);
+      const dy=y+i*row, t=theta[full?i:4*i];
+      if(Math.floor(i/4)%2)rect(x,dy,table,row,"#f5f8fa");
+      if(i%4===0)rect(x,dy,table,1,rule);
+      if(!full||i%4===0)rect(x,dy+4,4,row-8,green);
+      if(maxC>0)rect(x+195,dy+2,Math.round(143*Math.sqrt(C/maxC)),row-4,full?"#b2c4fa":"#99dbcc");
+      [String(i),num(t),num(C),num(a,7)].forEach((s,j)=>
+        text(x+edges[j],dy+row/2+1,s,19,j<2?sub:ink,400,"right",j===0?29:137,mono));
+    }
+    rect(x,y+n*row,table,2,rule);
+  }
+  for(let g=0;g<4;g++){
+    const x=margin+(g%2)*(group+mid),y=top+Math.floor(g/2)*(half+24);
+    rect(x,y,group,2,ink);
+    text(x+2,y+kv/2,"KV "+g,25,ink,650);
+    text(x+group-2,y+kv/2,"Q "+id(g*3)+"   –   Q "+id(g*3+2),21,sub,500,"right");
+    for(let j=0;j<3;j++){
+      const xx=x+j*(table+gap), h=g*3+j;
+      drawTable(xx,y+kv,h,p);
+      drawTable(xx,y+kv+band+col+16*row+between,h,"full");
+    }
+  }
+  text(margin,H-73,"QK 归一化后、旋转前测量。Partial 后 96 维内积另计。",22,sub);
+  text(margin,H-35,"峰位为连续距离。接近一个完整周期时，相位也接近零。",22,sub);
+  text(1300,H-73,"Partial     /     "+partialFile,22,green,550);
+  text(1300,H-35,"Full          /     "+fullFile,22,blue,550);
+  text(right,H-73,"0 < aᵢ ≤ 2π / θᵢ",23,ink,600,"right");
+  text(right,H-35,"NA 表示相位无定义",22,sub,400,"right");
+}
+$("image").onclick=async()=>{
+  const btn=$("image"),msg=$("imageError"),canvas=elem("canvas");
+  const sample=selection<0?"summary":pairs[selection].pair_id.replace(/[^A-Za-z0-9_]/g,"_");
+  const filename=["rope",sample,model.value,"full","L"+(layer+1),"12heads"].join("_")+".png";
+  btn.disabled=true;msg.hidden=true;
+  try{
+    drawSheet(canvas);
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+    if(!blob)throw new Error("png");
+    download(blob,filename);
+  }catch(e){
+    msg.textContent="浏览器未能生成本层图片。请关闭其他大型页面后重试，或使用桌面浏览器打开文件。";
+    msg.hidden=false;
+  }finally{
+    canvas.width=canvas.height=1;
+    btn.disabled=false;
+  }
+};
+$("export").onclick=()=>{
+  const summary=selection<0;
+  const sample=summary?"summary":pairs[selection].pair_id;
+  const columns=["i","theta","C","a","model","layer","head","kv_head","sample","rest"];
+  if(summary)columns.push("rho","n_pairs");
+  // Never write free text from a decoded token to a spreadsheet cell.
+  const safe=/^[A-Za-z0-9_]+$/.test(sample)?sample:"pair_"+selection;
+  const lines=[columns.join(",")];
+  exported.forEach(x=>{
+    const row=[x.i,x.t,raw(x.c),raw(x.a),x.mode,x.l+1,head,Math.floor(head/3),safe,raw(x.rest)];
+    if(summary)row.push(raw(x.rho),counts[x.l]);
+    lines.push(row.join(","));
+  });
+  const filename=["rope",safe,view,exported[0].mode,view==="layers"?"F"+active:"L"+(layer+1),"H"+head].join("_")+".csv";
+  download(new Blob([lines.join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}),filename);
+};
+pair.value="-1";model.value="baseline";render();
+})();
+</script>
+</body>
+</html>

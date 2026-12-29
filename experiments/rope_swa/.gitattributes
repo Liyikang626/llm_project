@@ -1,0 +1,8 @@
+# Experiment manifests validate the exact source bytes, including CSV line endings.
+*.csv -text
+*.py -text
+*.cpp -text
+*.sh -text
+*.sbatch -text
+*.json -text
+*.txt -text

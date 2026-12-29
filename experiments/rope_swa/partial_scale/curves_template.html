@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>0.1B · 23 组位置编码的验证损失</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#173144;background:#f6f8fa;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1640px;margin:auto;padding:22px clamp(12px,2.7vw,44px)}header,.controls,.group,.read,.meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.read,.meta{justify-content:space-between}h1{font-size:clamp(20px,2.2vw,32px);line-height:1.3;margin:0;letter-spacing:-.03em}p{margin:0}
+.sub,footer{font-size:13px;color:#466276}.tag{font-size:12px;color:#076354;font-weight:700;letter-spacing:.04em;margin-bottom:5px}
+.controls{margin:17px 0 14px;justify-content:space-between}.group{gap:6px}
+button,select,label{cursor:pointer}button,select{background:white;color:inherit;border:1px solid #cad7df;border-radius:7px;padding:7px 10px;font:inherit;font-size:14px}
+button:hover,select:hover{border-color:#157966}button[aria-pressed=true]{background:#086659;border-color:#086659;color:white}
+:focus-visible{outline:3px solid #298dc6;outline-offset:2px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 365px;gap:14px;align-items:start}
+section,aside{background:white;border:1px solid #dce5eb;border-radius:12px}
+section{padding:17px 16px 14px;position:sticky;top:9px}.read{min-height:46px;gap:6px;padding-bottom:11px;border-bottom:1px solid #e0e8ed}
+.read strong{font-size:18px}#summary{display:flex;gap:8px;align-items:center;min-width:0;flex-wrap:wrap}#value{font:700 18px Menlo,Consolas,monospace}
+#step{padding:5px 8px}#chart{display:block;width:100%;height:clamp(390px,60vh,680px);touch-action:pan-y;cursor:crosshair;overflow:visible}
+#chart text{font-size:12px;fill:#446073}.meta{font-size:13px;color:#466276;padding-top:6px;border-top:1px solid #e0e8ed}.meta em{font-style:normal;font-weight:600;color:#076354}
+aside{padding:9px 10px 12px}.row{display:grid;grid-template-columns:17px 25px minmax(0,1fr) 86px 29px;align-items:center;gap:7px;min-height:28px;border-radius:5px;padding:3px 6px;line-height:1.25;font-size:13px}
+.row.head{font-size:12px;color:#547082;font-weight:600;padding-bottom:5px}.row.head span:first-child{grid-column:1/4}.row:not(.head):hover,.row.active{background:#e5f2f3}.row.off{color:#718393}.off .line{opacity:.25}
+input{accent-color:#06695c;width:15px;height:15px;margin:0}.val,.rank{font:13px Menlo,Consolas,monospace;text-align:right}.rank{font-size:12px;color:#5c7080}.active .val{font-weight:bold}.row.head span:nth-child(n+2){text-align:right}
+h2{margin:3px 0 2px;padding:6px 6px 4px;border-top:1px solid #e0e8ed;color:#446073;font-size:12px;letter-spacing:.05em}
+footer{padding:12px 2px;line-height:1.8}footer p+p{margin-top:3px}
+@media(max-width:990px){.layout{grid-template-columns:minmax(0,1fr) 321px}.row{gap:4px;grid-template-columns:15px 18px minmax(0,1fr) 82px 26px}.line{width:18px}.read strong{font-size:15px}#value{font-size:15px}}
+@media(max-width:810px){.layout{display:block}section{position:relative;top:0;margin-bottom:12px;padding:12px}#chart{height:360px}.row{min-height:34px}main{padding-top:14px}.controls{justify-content:flex-start}#summary{min-height:22px}}
+</style>
+<main>
+<header><div><div class="tag">0.1B　/　23 组实验　/　每组 20 个验证点</div><h1>Partial RoPE 缩放与位置编码对照</h1></div><p class="sub">训练日志实测　·　nats/token，越低越好</p></header>
+<div class="controls">
+<div class="group"><label for="range">训练区间</label>
+<select id="range"><option value="200">全程　200–3815 步</option><option value="2000">后段　2000–3815 步</option><option value="3400">末段　3400–3815 步</option><option value="3600">最后三次验证</option><option value="3800">最后两次验证</option></select><select id="measure" aria-label="纵轴"><option value="absolute">验证损失</option><option value="delta">与 47172 的差</option></select></div>
+<div class="group" id="groups" aria-label="显示的实验组"><button data-group="scale">仅比较缩放</button><button data-group="all">全部</button><button data-group="ref">其他对照组</button><button data-group="i7">仅 i = 7</button><button data-group="i5678">仅 i = 5–8</button><button id="nope">隐藏全 NoPE</button></div>
+</div>
+<div class="layout">
+<section>
+<div class="read"><label>第 <select id="step" aria-label="查看的训练步数"></select> 步</label>
+<div id="summary"><span id="flag" class="sub"></span><strong id="name"></strong><span id="value"></span></div></div>
+<svg viewBox="0 0 800 500" id="chart" role="img" aria-label="按实际训练步数绘制的验证损失曲线"></svg>
+<div class="meta"><em id="count"></em><span>指向曲线或图例可高亮，勾选图例可切换显示。</span></div>
+</section>
+<aside><div class="row head"><span>实验与分母</span><span id="time"></span><span>排名</span></div><div id="rows"></div></aside>
+</div>
+<footer>
+<p>表中数值随选中步数更新。排名按该步全部 23 组未舍入的损失计算，隐藏曲线不改变排名。曲线连接相邻实测点，横轴保留第 3800 与 3815 步的真实间隔。</p>
+<p>本次缩放在六层均保留完整 16 对，旋转项除以 √64、√32 或 √16，NoPE 除以 √128。选择“与 47172 的差”后，曲线和右表都显示相对同一步四卡对照的差，负值表示损失更低。</p>
+<p>仅保留 i = 7、仅保留 i = 5–8、去掉 i = 7 和 8 的三类实验只修改局部层，第 4 层仍用原始 Partial RoPE。SWA16 指局部层保留 i = 0–7。</p>
+<p>数据取自训练日志，未混用检查点重载复评结果。4 卡 Partial 对应作业 47172，8 卡 Partial 对应作业 34639，原始 Partial 是单独训练的基线。</p>
+</footer>
+</main>
+<script type="application/json" id="dataset">__DATASET__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),{steps,values}=JSON.parse($('dataset').textContent);
+const colors={p64:'#00816e',p32:'#8245a6',p16:'#c65313',drop78:'#CF207C',partial47172:'#214d89',partial:'#d17a14',baseline:'#5b6c7b',full:'#c5353f',nope:'#8d4b25',swa16_nope:'#759124',swa16_alibi:'#006953'};
+const labels={p64:'Partial / √64',p32:'Partial / √32',p16:'Partial / √16',drop78:'去掉 i = 7、8',partial47172:'√128 · 4 卡 47172',partial:'Partial · 8 卡',baseline:'√128 · 原始',full:'Full RoPE',nope:'全 NoPE',swa16_nope:'SWA16 + NoPE',swa16_alibi:'SWA16 + ALiBi'};
+const dashes={partial:'7 4',baseline:'3 3',swa16_nope:'9 3',full:'10 4 2 4'};
+const palette={i7:['#132f7b','#1646a1','#1b59bd','#0873c7','#0087c4','#0a7396','#255682','#0a92a0'],i5678:['#49217b','#7436b6','#9c3bb3','#b44590']};
+const scaleKeys=['partial47172','p64','p32','p16','baseline'];
+const series=[...scaleKeys,...Object.keys(labels).filter(k=>!scaleKeys.includes(k))].map(k=>({k,label:labels[k],group:scaleKeys.includes(k)?'scale':'ref',color:colors[k],dash:dashes[k]||''}));
+for(const group of ['i7','i5678'])palette[group].forEach((color,i)=>{
+ const d=128>>i,k=group+'_d'+d,label=(group==='i7'?'i = 7':'i = 5–8')+'  /  √'+d;
+ series.push({k,label,color,group,dash:['','7 3','3 3','10 4 2 4'][i%4]});
+});
+const svg=$('chart'),visible=new Set(scaleKeys),groups=[...document.querySelectorAll('[data-group]')];
+let step=steps.length-1,start=0,hover=null,x,y;
+const delta=()=>$('measure').value==='delta';
+const val=(s,i=step)=>values[s.k][i]-(delta()?values.partial47172[i]:0),active=()=>series.filter(s=>visible.has(s.k));
+function row(s){
+ const r=document.createElement('label');
+ r.className='row';
+ r.innerHTML='<input type="checkbox" checked><svg class="line" width="25" height="9" aria-hidden="true" viewBox="0 0 25 9"><path d="M0 4.5H25" stroke="'+s.color+'" stroke-width="3" stroke-dasharray="'+(s.dash||'none')+'"/></svg><span>'+s.label+'</span><span class="val"></span><span class="rank"></span>';
+ const box=r.querySelector('input');
+ box.setAttribute('aria-label','显示 '+s.label);
+ box.onchange=()=>{if(box.checked)visible.add(s.k);else visible.delete(s.k);hover=null;render()};
+ r.onpointerenter=box.onfocus=()=>{if(visible.has(s.k)){hover=s;detail()}};
+ r.onpointerleave=box.onblur=()=>{hover=null;detail()};
+ $('rows').append(r);Object.assign(s,{r,box,num:r.querySelector('.val'),rank:r.querySelector('.rank')});
+}
+for(const [g,title] of [['scale','Partial · 六层 16 对旋转项'],['ref','其他对照组'],['i7','局部层保留 1 对'],['i5678','局部层保留 4 对']]){
+ const h=document.createElement('h2');h.textContent=title;$('rows').append(h);series.filter(s=>s.group===g).forEach(row);
+}
+for(const b of groups)b.onclick=()=>{hover=null;visible.clear();series.forEach(s=>{if(b.dataset.group==='all'||s.group===b.dataset.group)visible.add(s.k)});render()};
+$('nope').onclick=()=>{hover=null;if(visible.has('nope'))visible.delete('nope');else visible.add('nope');render()};
+function range(){
+ start=steps.indexOf(Number($('range').value));step=Math.max(step,start);hover=null;
+ $('step').replaceChildren();steps.forEach((v,i)=>{if(i>=start)$('step').add(new Option(v,i))});render();
+}
+$('range').onchange=range;$('measure').onchange=()=>{hover=null;render()};$('step').onchange=()=>{step=Number($('step').value);hover=null;detail()};
+function add(tag,props,t){
+ const n=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [k,v] of Object.entries(props))n.setAttribute(k,v);
+ if(t!==undefined)n.textContent=t;
+ svg.append(n);return n;
+}
+let guide;
+function render(){
+ const shown=active(),w=svg.clientWidth,h=svg.clientHeight;if(w<130||h<100)return;
+ const l=w<460?60:78,r=w-20,top=24,b=h-54;
+ svg.replaceChildren();svg.setAttribute('viewBox','0 0 '+w+' '+h);
+ $('count').textContent='显示 '+shown.length+' / 23 组';
+ $('nope').textContent=(visible.has('nope')?'隐藏':'显示')+'全 NoPE';
+ for(const btn of groups)btn.setAttribute('aria-pressed',String(series.every(s=>visible.has(s.k)===(btn.dataset.group==='all'||btn.dataset.group===s.group))));
+ for (const s of series){s.box.checked=visible.has(s.k);s.r.classList.toggle('off',!s.box.checked);s.path=null}
+ if(!shown.length){add('text',{x:w/2,y:h/2,'text-anchor':'middle'},'请勾选任意一条曲线');detail();return}
+ const losses=shown.flatMap(s=>steps.slice(start).map((_,j)=>val(s,start+j)));
+ const low=Math.min(...losses),high=Math.max(...losses),span=Math.max(high-low,.00001);
+ const rough=span/Math.max(4,Math.min(9,Math.floor((b-top)/49)));
+ const u=10**Math.floor(Math.log10(rough)),gap=u*[1,2,2.5,5,10].find(q=>q*u>=rough);
+ const a=Math.floor((low-.03*span)/gap),z=Math.ceil((high+.03*span)/gap);
+ const last=steps.length-1;
+ x=i=>l+(steps[i]-steps[start])*(r-l)/(steps[last]-steps[start]);
+ y=v=>b-(v/gap-a)*(b-top)/(z-a);
+ const p=Math.max(1,Math.ceil(-Math.log10(gap))+(Number.isInteger(gap/u)?0:1));
+ const grid=(x1,y1,x2,y2)=>add('line',{x1,y1,x2,y2,stroke:'#dce5eb'});
+ for(let i=a;i<=z;i++){
+   if(i===0&&delta())add('line',{x1:l,x2:r,y1:y(0),y2:y(0),stroke:'#7394ad','stroke-width':1.6});else grid(l,y(i*gap),r,y(i*gap));add('text',{x:l-11,y:y(i*gap)+4,'text-anchor':'end'},(i*gap).toFixed(Math.min(p,6)));
+ }
+ let previous=-Infinity;
+ for(let i=start;i<=last;i++){
+   if(i!==last&&(x(i)-previous<65||x(last)-x(i)<60))continue;
+   grid(x(i),top,x(i),b);add('text',{x:x(i),y:b+21,'text-anchor':'middle'},steps[i]);previous=x(i);
+ }
+ add('text',{x:(l+r)/2,y:h-6,'text-anchor':'middle'},'训练步数');
+ add('text',{x:0,y:14},delta()?'损失差':'验证损失');
+ guide=add('line',{y1:top,y2:b,stroke:'#637e8b','stroke-dasharray':'4 4'});
+ for(const s of shown.reverse()){
+   const pts=steps.slice(start).map((_,j)=>x(start+j)+','+y(val(s,start+j))).join(' ');
+   s.path=add('polyline',{points:pts,fill:'none',stroke:s.color,'stroke-dasharray':s.dash||'none','stroke-linejoin':'round','stroke-linecap':'round'});
+   s.dot=add('circle',{r:3,fill:s.color,stroke:'white','stroke-width':1});
+ }
+ detail();
+}
+function detail(){
+ const shown=active(),selected=hover&&visible.has(hover.k)?hover:null;
+ const best=shown.sort((a,b)=>val(a)-val(b))[0],item=selected||best;
+ $('step').value=String(step);
+ $('time').textContent=steps[step]+' 步';
+ $('flag').textContent=item?(selected?'已高亮':'可见组最低'):'';
+ $('name').textContent=item?.label||'';$('name').style.color=item?.color||'';
+ $('value').textContent=item?val(item).toFixed(6):'';
+ if(item){guide.setAttribute('x1',x(step));guide.setAttribute('x2',x(step))}
+ for(const s of series){
+   s.num.textContent=val(s).toFixed(6);
+   s.rank.textContent=1+series.filter(q=>val(q)<val(s)).length;
+   s.r.classList.toggle('active',s===item);
+   if(!s.path)continue;
+   const faded=selected&&s!==selected;
+   s.path.setAttribute('opacity',faded ? .13 : .94);s.path.setAttribute('stroke-width',s===selected?3.5:(s.group==='scale'?2.7:1.9));
+   s.dot.setAttribute('cx',x(step));s.dot.setAttribute('cy',y(val(s)));s.dot.setAttribute('opacity',faded ? .12 : 1);s.dot.setAttribute('r',s===item?4.7:3);
+ }
+ if(selected)svg.append(selected.path);
+ if(item)svg.append(item.dot);
+}
+function inspect(e){
+ if(!visible.size)return;
+ const bounds=svg.getBoundingClientRect(),px=e.clientX-bounds.left,py=e.clientY-bounds.top;
+ step=start;
+ for(let j=start+1;j<steps.length;j++)if(Math.abs(x(j)-px)<Math.abs(x(step)-px))step=j;
+ let near=Infinity;hover=null;
+ for(const s of active()){
+   const d=Math.abs(y(val(s))-py);if(d<near){near=d;hover=s}
+ }
+ if(near>44)hover=null;
+ detail();
+}
+svg.addEventListener('pointermove',inspect);svg.addEventListener('pointerdown',inspect);
+svg.addEventListener('pointerleave',()=>{hover=null;detail()});
+range();new ResizeObserver(render).observe(svg);
+</script>
+</html>

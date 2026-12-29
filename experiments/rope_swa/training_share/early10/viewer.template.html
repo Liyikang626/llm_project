@@ -1,0 +1,145 @@
+<div id="early-nope-inspect">
+  <h3>NoPE 绝对贡献份额 · 训练第 0–400 步</h3>
+  <div class="viz-controls" style="margin-block:12px">
+    <label class="form-label">注意力层
+      <select class="form-select" id="early-scope">
+        <option value="SWA">5 个 SWA 层汇总</option>
+        <option value="1">第 1 层 · SWA</option>
+        <option value="2">第 2 层 · SWA</option>
+        <option value="3">第 3 层 · SWA</option>
+        <option value="4">第 4 层 · 全局</option>
+        <option value="5">第 5 层 · SWA</option>
+        <option value="6">第 6 层 · SWA</option>
+      </select>
+    </label>
+    <label class="form-label">查询头
+      <select class="form-select" id="early-head"><option value="all">全部查询头</option></select>
+    </label>
+  </div>
+  <div class="viz-row text-small">
+    <span><span style="color:var(--viz-series-1)">━●</span> 复跑 186027 · 45 点</span>
+    <span><span style="color:var(--viz-series-2)">◆</span> 47172 · 11 点</span>
+  </div>
+  <svg id="early-chart" role="img" class="cursor-interaction" aria-label="NoPE 占比随步数变化" style="display:block;width:100%;height:258px;touch-action:pan-y"></svg>
+  <label class="form-label">
+    <span class="viz-row"><span id="early-caption" class="tabular-nums"></span><span class="text-small text-muted" id="early-diff"></span></span>
+    <input id="early-step" class="form-range" type="range" min="0" max="44" step="1" value="10" aria-label="选择已测量的训练步数">
+  </label>
+  <table class="table table-sm tabular-nums" aria-label="选定步数的 NoPE 绝对份额与两部分的未缩放平均绝对内积">
+    <thead><tr><th>作业</th><th class="text-end">NoPE 占比</th><th class="text-end">平均 |R|</th><th class="text-end">平均 |N|</th></tr></thead>
+    <tbody aria-live="polite" id="early-table"></tbody>
+  </table>
+  <div class="text-small text-muted">R 为旋转块内积，N 为未旋转块内积，均未除以 √128。横线表示该步未保存权重。</div>
+</div>
+<script>
+(()=>{
+  const root=document.getElementById('early-nope-inspect');
+  const get=name=>root.querySelector('#early-'+name);
+  const scope=get('scope'),head=get('head'),slider=get('step'),plot=get('chart'),table=get('table');
+  const data=MEASUREMENTS_JSON;
+  const steps=Object.keys(data.SWA.r).map(Number).sort((a,b)=>a-b);
+  const percent=n=>(n*100).toFixed(2)+'%';
+  const color1='var(--viz-series-1)',color2='var(--viz-series-2)',ink='var(--foreground)',muted='var(--muted-foreground)',grid='var(--border)';
+  for(let h=0;h<12;h++){
+    const option=document.createElement('option');
+    option.value=String(h);
+    option.textContent='Q'+String(h).padStart(2,'0')+' · KV'+String(Math.floor(h/3)).padStart(2,'0');
+    head.append(option);
+  }
+  const key=()=>scope.value+(scope.value==='SWA'||head.value==='all'?'':'-'+head.value);
+  const selected=()=>steps[slider.valueAsNumber];
+  const defaults=steps.reduce((a,b)=>data.SWA.r[b][0]<data.SWA.r[a][0]?b:a);
+  function node(tag,attrs,label){
+    const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [attr,value] of Object.entries(attrs))el.setAttribute(attr,String(value));
+    if(label!==undefined)el.textContent=label;
+    plot.append(el);
+  }
+  function draw(){
+    const width=plot.clientWidth;
+    if(width<90)return;
+    const {r,o}=data[key()];
+    const left=45,right=width-18,top=19,bottom=224;
+    const peak=Math.max(...Object.values(r).map(x=>x[0]),...Object.values(o).map(x=>x[0]));
+    const ceiling=Math.min(1,Math.max(0.4,Math.ceil(peak*5+0.05)/5));
+    const x=t=>left+(right-left)*t/400;
+    const y=v=>bottom-(bottom-top)*v/ceiling;
+    const text=(a,b,value,anchor='middle',fill=muted)=>node('text',{x:a,y:b,fill,'text-anchor':anchor,'font-size':12},value);
+    const line=(x1,y1,x2,y2,stroke,more={})=>node('line',{x1,y1,x2,y2,stroke,...more});
+    plot.replaceChildren();
+    for(let i=0;i<=Math.round(ceiling*5);i++){
+      const pos=y(i/5);
+      line(left,pos,right,pos,grid);
+      text(left-8,pos+4,i*20+'%','end');
+    }
+    for(let t=0;t<=400;t+=width<520?100:50){
+      text(x(t),bottom+22,t);
+    }
+    if(ceiling>0.5){
+      line(left,y(0.5),right,y(0.5),muted,{'stroke-dasharray':'3 5','stroke-opacity':0.65});
+      text(left-8,y(0.5)+4,'50%','end',ink);
+    }
+    const s=selected();
+    line(x(s),top,x(s),bottom,ink,{'stroke-opacity':0.5});
+    node('polyline',{points:steps.map(t=>x(t)+','+y(r[t][0])).join(' '),stroke:color1,'stroke-width':2.7,fill:'none','stroke-linejoin':'round'});
+    for(const t of steps)node('circle',{cx:x(t),cy:y(r[t][0]),r:2.5,fill:color1});
+    for(const [step,arr] of Object.entries(o)){
+      const u=x(+step),v=y(arr[0]);
+      node('path',{d:'M'+u+' '+(v-5)+'l5 5 -5 5 -5 -5Z',fill:color2});
+    }
+    node('circle',{cx:x(s),cy:y(r[s][0]),r:7,stroke:ink,'stroke-width':1.6,fill:'none'});
+    const nearMin=steps.reduce((a,b)=>r[b][0]<r[a][0]?b:a);
+    const txt='最低 '+percent(r[nearMin][0]);
+    text(Math.max(left+56,Math.min(right-56,x(nearMin))),y(r[nearMin][0])+(y(r[nearMin][0])>bottom-23?-15:20),txt,'middle',ink);
+    plot.setAttribute('aria-label',scope.selectedOptions[0].textContent+'，'+head.selectedOptions[0].textContent+'。复跑最低份额在第 '+nearMin+' 步，为 '+percent(r[nearMin][0]));
+  }
+  function update(){
+    head.disabled=scope.value==='SWA';
+    if(head.disabled)head.value='all';
+    const s=selected(),group=data[key()],r=group.r[s],o=group.o[s];
+    get('caption').textContent='第 '+s+' 步';
+    slider.setAttribute('aria-valuetext','第 '+s+' 步');
+    get('diff').textContent=o?'复跑减 47172 为 '+((r[0]-o[0])*100).toFixed(3)+' 个百分点':'仅复跑有权重';
+    table.replaceChildren();
+    for(const [name,row] of [['186027',r],['47172',o]]){
+      const tr=document.createElement('tr');
+      const cells=row?[percent(row[0]),row[1].toFixed(3),row[2].toFixed(3)]:['—','—','—'];
+      for(const [i,value] of [name,...cells].entries()){
+        const cell=document.createElement(i?'td':'th');
+        if(i)cell.className='text-end';else cell.scope='row';
+        cell.textContent=value;
+        tr.append(cell);
+      }
+      table.append(tr);
+    }
+    draw();
+  }
+  function save(){
+    const state={layer:scope.value,head:head.value,step:selected()};
+    if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:state,privateContent:null}).catch(()=>{});
+  }
+  function restore(state){
+    const v=state?.modelContent||{};
+    scope.value=['SWA','1','2','3','4','5','6'].includes(v.layer)?v.layer:'SWA';
+    head.value=Array.from(head.options).some(opt=>opt.value===v.head)?v.head:'all';
+    slider.value=String(steps.indexOf(steps.includes(v.step)?v.step:defaults));
+    update();
+  }
+  window.addEventListener('openai:set_globals',event=>{
+    const g=event.detail?.globals;
+    if(g && 'widgetState' in g)restore(g.widgetState);
+  });
+  for(const select of [scope,head])select.addEventListener('change',()=>{update();save()});
+  slider.addEventListener('input',update);
+  slider.addEventListener('change',save);
+  plot.addEventListener('click',event=>{
+    const bounds=plot.getBoundingClientRect();
+    const xt=400*(event.clientX-bounds.left-45)/(bounds.width-63);
+    const nearest=steps.reduce((a,b)=>Math.abs(a-xt)<Math.abs(b-xt)?a:b);
+    slider.value=String(steps.indexOf(nearest));
+    update();save();
+  });
+  restore(window.openai?.widgetState);
+  new ResizeObserver(draw).observe(plot);
+})();
+</script>

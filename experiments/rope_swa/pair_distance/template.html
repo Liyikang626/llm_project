@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>0.1B · 固定 Q、K 的相对距离实验</title>
+<style>
+:root{--blue:#096CA8;--orange:#CE5317;--ink:#132f43;--sub:#526878;--muted:#e0e8ee;--accent:#006c60;--wash:#e6f5f1;--mono:Menlo,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#f3f6f8;font-variant-numeric:tabular-nums}
+main{max-width:1550px;padding:22px clamp(12px,3vw,46px) 40px;margin:auto}
+header{border-top:4px solid var(--accent);padding:17px 0 14px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(22px,2vw,30px);letter-spacing:-.03em;font-weight:680}h2{font-size:19px}h3{font-size:17px}
+small,.sub,.note{font-size:13px;color:var(--sub)}code,.num{font-family:var(--mono);font-size:.94em}code{white-space:pre}
+.row,.between{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}.between{justify-content:space-between}
+header p{margin-top:6px;color:var(--sub);font-size:14px}.eyebrow{color:var(--accent);font-weight:650;font-size:13px}
+section,.panel{background:white;border:1px solid #dbe4eb;border-radius:13px;padding:18px 21px;min-width:0}section{margin-bottom:14px}
+.controls{display:grid;grid-template-columns:minmax(220px,1.4fr) minmax(175px,.65fr) minmax(500px,2.4fr);gap:14px}
+.field{font-size:13px;font-weight:550;color:var(--sub);min-width:0}.field>span{display:block;margin-bottom:5px}
+button,select,input{color:var(--ink);font:inherit;font-size:14px;background:#fff;border:1px solid #c8d6de;border-radius:7px;padding:7px 10px;min-height:36px;max-width:100%}
+select,button,input[type=checkbox],.switch{cursor:pointer}select{padding-right:22px}button:hover,select:hover{border-color:var(--accent)}
+button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}
+:focus-visible{outline:3px solid #3594bf;outline-offset:2px}.field>select{width:100%}button[hidden],.row[hidden],[hidden]{display:none!important}
+#heads{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}#heads button{font:13px var(--mono);padding:6px 0}
+#modelinfo{margin-top:12px;line-height:1.65}.seg{display:flex;gap:5px;flex-wrap:wrap}.seg>button{padding:6px 11px}
+.formula{margin:12px 0 14px;font-size:14px;color:var(--sub);overflow-wrap:anywhere}.formula b{color:var(--ink);font-weight:550}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pair{border-radius:8px;background:#edf6fb;border-left:4px solid var(--blue);padding:11px 14px;color:var(--blue)}
+.pair.b{background:#fff4ed;border-color:var(--orange);color:var(--orange)}
+.pair strong{font:650 16px var(--mono)}.pair code{font-weight:600;font-size:15px}.pair .num{font-size:13px}
+.pair small{display:block;margin-top:2px}
+#plot{width:100%;height:clamp(325px,44vh,525px);display:block;cursor:crosshair;touch-action:pan-y}
+.read{border-top:1px solid var(--muted);padding-top:12px;gap:9px 20px}
+.read label{display:flex;align-items:center;gap:9px}.read input{font:14px var(--mono);width:92px;padding:5px 8px;min-height:33px}
+.readout{font:600 15px var(--mono);white-space:nowrap}.c0{color:var(--blue)}.c1{color:var(--orange)}
+input[type=range]{padding:0;width:100%;min-height:22px;vertical-align:middle;cursor:pointer;accent-color:var(--accent)}
+.note{margin-top:10px}.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+.switch{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}.switch input{accent-color:var(--accent);margin:0;min-height:0;width:16px;height:16px}
+.spectrum{display:block;width:100%;height:260px;cursor:crosshair;touch-action:pan-y}.freqvalue{font-size:13px;line-height:1.7;min-height:23px;display:flex;gap:4px 14px;flex-wrap:wrap}
+.tablewrap{overflow:auto;max-height:480px;margin-top:10px}table{width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap}
+th,td{text-align:right;padding:8px 13px;font:13px/1.5 var(--mono);border-bottom:1px solid #e4ecf1}
+th{position:sticky;top:0;background:#eaf1f5;font-weight:650;font-family:inherit}td:first-child,th:first-child{text-align:left}
+td button{font:600 13px var(--mono);color:var(--accent);min-height:28px;padding:2px 9px;border:1px solid #b9d6d1}
+tbody tr:nth-child(even){background:#f8fafc}tbody tr:hover,tbody tr.selected{background:var(--wash)}
+#empty{padding:26px 20px;margin-bottom:12px}#empty p{margin-top:6px;color:var(--sub)}
+footer{font-size:13px;color:var(--sub);line-height:1.8}
+@media(max-width:1080px){.controls{grid-template-columns:minmax(0,1.8fr) minmax(155px,1fr)}.heads{grid-column:1/-1}.duo{grid-template-columns:1fr}.pair .between{gap:5px}.pair strong{font-size:14px}}
+@media(max-width:700px){section,.panel{padding:14px 12px}main{padding-top:10px}.keys{grid-template-columns:1fr;gap:7px}.pair{padding:8px 10px}.pair code{font-size:14px}.pair small{font-size:12px}.pair .num{font-size:12px}.read{gap:8px 14px}.readout{font-size:13px}#heads{grid-template-columns:repeat(6,1fr)}#plot{height:315px}.seg>button{padding:6px 9px}th,td{padding:8px 9px}}
+@media(max-width:470px){.controls{grid-template-columns:1fr}.seg{gap:4px}.seg>button{font-size:13px;padding:5px 7px}.read label,.read .sub{width:100%}.pair .between{gap:2px 8px}.row,.between{column-gap:9px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="between"><h1>固定 Q、K 的相对距离实验</h1><span class="eyebrow">0.1B　/　ClimbMix 第 0 行　/　两对固定位置</span></div>
+<p>查询来自 <code> engineers</code>（m = 95）。取所选模型、层和查询头在原文中的 Q、K，固定归一化后的向量，只改变相对距离 x。曲线表示这对向量对距离的响应，不重新计算其他位置的上下文。</p>
+</header>
+<section>
+<div class="controls">
+<label class="field"><span>模型</span><select id="model"></select></label>
+<label class="field"><span>注意力层</span><select id="layer"></select></label>
+<div class="field heads"><span>查询头 <span id="kv"></span></span><div id="heads" role="group" aria-label="查询头"></div></div>
+</div>
+<div class="between"><p id="modelinfo" class="sub"></p>
+<div style="margin-top:10px;font-size:14px"><a style="color:#006c60" href="#" id="sheet" target="_blank">查看本层 12 个头的高清图</a>　<a style="color:#006c60" href="frequencies.csv" download>逐频率 CSV</a></div></div>
+</section>
+<section>
+<div class="between">
+<div class="row"><h2>距离响应</h2><select id="score" aria-label="显示的量">
+<option value="raw">完整内积（未缩放）</option><option value="rot">仅旋转项之和</option>
+<option value="logit">实际 logit（含缩放与偏置）</option><option value="one">单频贡献（未缩放）</option></select>
+<select id="which" aria-label="选择单个频率" hidden></select></div>
+<div id="domains" class="seg" role="group" aria-label="相对距离范围"><button value="32">0–32</button><button value="512">0–512</button><button value="16383" hidden>0–16,383</button></div>
+</div>
+<p id="formula" class="formula"></p>
+<div class="keys">
+<div class="pair"><div class="between"><span><b>● P001</b><code> software</code></span><strong id="actual0"></strong></div><small id="key0"></small></div>
+<div class="pair b"><div class="between"><span><b>◆ P002</b><code> March</code></span><strong id="actual1"></strong></div><small id="key1"></small></div>
+</div>
+<canvas id="plot" role="img" aria-label="P001 与 P002 的距离响应曲线"></canvas>
+<div class="row read"><label>读取 x <input type="number" id="distance" min="0" max="512" value="1" step="1"></label>
+<span class="readout c0" id="live0"></span><span class="readout c1" id="live1"></span>
+<span class="sub" id="sample"></span></div>
+<input type="range" id="slider" aria-label="相对距离 x" min="0" max="512" value="1" step="1">
+<p class="note" id="distanceNote"></p>
+</section>
+<div id="freqs">
+<div class="duo">
+<div class="panel"><div class="between"><h3>振幅 Cᵢ</h3><label class="switch"><input type="checkbox" id="logC">对数纵轴</label></div>
+<canvas class="spectrum" id="C" role="img" aria-label="两对位置在各频率的振幅"></canvas><div class="freqvalue" id="readC"></div></div>
+<div class="panel"><div class="between"><h3>最小正峰值位置 aᵢ <small>（token）</small></h3><label class="switch"><input type="checkbox" id="loga" checked>对数纵轴</label></div>
+<canvas class="spectrum" id="a" role="img" aria-label="两对位置在各频率的最小正峰值位置"></canvas><div class="freqvalue" id="reada"></div></div>
+</div>
+<section>
+<div class="between"><h2>逐频率参数</h2><span class="sub">点击图中的点或表内 i 可在上方查看单频贡献。</span></div>
+<p class="note">横轴按保留的原频率编号等距排列。θᵢ 的单位为弧度/token，周期与 aᵢ 以 token 计。表中保留 10 位有效数字，指向数值可查看完整精度。</p>
+<div class="tablewrap" id="wrap"><table><thead><tr><th>i</th><th>θᵢ</th><th>周期 2π / θᵢ</th><th class="c0">● P001 · Cᵢ</th><th class="c1">◆ P002 · Cᵢ</th><th class="c0">● P001 · aᵢ</th><th class="c1">◆ P002 · aᵢ</th></tr></thead><tbody id="table"></tbody></table></div>
+</section>
+</div>
+<section id="empty" hidden><h2>该层没有旋转频率</h2><p>所有维度均计入 N，旋转项之和为 0，没有可报告的 Cᵢ 或 aᵢ。完整内积不随距离改变。</p></section>
+<footer>
+<p>N 为所有未旋转维度的内积之和。aᵢ 取连续距离上的最小严格正解，范围为 (0, 2π/θᵢ]。振幅为 0 时相位未定义，表中记为 NA。纵轴取对数时不显示 0 或未定义值。</p>
+<p>实线连接整数距离上的计算值。实际 logit 包含该头的缩放与线性位置偏置，不含 softmax。原句中只有两处标记对应实际的 Q、K 位置。</p>
+</footer>
+</main>
+<script type="application/json" id="payload">__PAYLOAD_JSON__</script>
+<script>
+'use strict';
+const models=JSON.parse(document.getElementById('payload').textContent);
+const $=id=>document.getElementById(id), ui={model:$('model'),layer:$('layer'),score:$('score'),which:$('which')};
+const c=['#096CA8','#CE5317'],names=['P001','P002'],dist=[1,87],twopi=2*Math.PI;
+const headButtons=[],domainButtons=[...$('domains').querySelectorAll('button')];
+const qname=h=>'Q'+String(h).padStart(2,'0');
+const precise=v=>v==null?'NA':Number(v).toPrecision(10);
+const fmt=(v,n=5)=>v==null?'NA':v!==0&&(Math.abs(v)<0.0001||Math.abs(v)>=1e6)?v.toExponential(4):v.toFixed(n);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let head=0,end=512,cursor=1,layer,idx=0,sl,mode,N,A,C,series,tableRows=[],hoverIndex=null;
+let geometry,baseCanvas=document.createElement('canvas'),spectra={};
+for(const [k,obj] of Object.entries(models))ui.model.add(new Option(obj.label,k));
+ui.model.value=Object.hasOwn(models,'baseline')?'baseline':Object.keys(models)[0];
+for(let l=0;l<6;l++)ui.layer.add(new Option('第 '+(l+1)+' 层 · '+(l===3?'全局':'局部'),l));
+for(let h=0;h<12;h++){
+ const btn=document.createElement('button');btn.textContent=qname(h);
+ btn.onclick=()=>{head=h;update()};$('heads').append(btn);headButtons.push(btn);
+}
+function metalabel(){
+ const d=layer.d,rot='R(x) = Σᵢ Cᵢ cos(θᵢ(x − aᵢ))';
+ $('modelinfo').textContent=layer.i.length+' 个旋转频率　/　'+(128-2*layer.i.length)+' 维 NoPE　/　旋转项分母 √'+d+'　/　NoPE 分母 √128　/　线性偏置斜率 '+sl;
+ $('kv').textContent='　'+qname(head)+' 对应 KV'+Math.floor(head/3);
+ const expression={raw:'N + R(x)',rot:'R(x)',logit:'N / √128 + R(x) / √'+d+(sl?' − '+sl+' × x':''),one:'Cᵢ cos(θᵢ(x − aᵢ))'};
+ const extra=mode==='one'?'i = '+layer.i[idx]+'，θᵢ = '+precise(layer.theta[idx]):layer.i.length?rot:'R(x) = 0';
+ $('formula').innerHTML='<b>f(x) = '+expression[mode]+'</b>　　'+extra;
+}
+function score(pair,x){
+ let sum=0;
+ const from=mode==='one'?idx:0,stop=mode==='one'?idx+1:layer.i.length;
+ for(let j=from;j<stop;j++){
+  const strength=C[pair][j],phase=A[pair][j];
+  if(strength!==0&&phase!=null)sum+=strength*Math.cos(layer.theta[j]*(x-phase));
+ }
+ if(mode==='raw')return N[pair]+sum;
+ if(mode==='logit')return N[pair]/Math.sqrt(128)+sum/Math.sqrt(layer.d)-sl*x;
+ return sum;
+}
+function update(){
+ const old=layer?.i[idx],l=Number(ui.layer.value);
+ layer=models[ui.model.value].layers[l];sl=layer.slopes[head];
+ const F=layer.i.length;
+ N=[0,1].map(p=>layer.N[p][head]);
+ C=[0,1].map(p=>F?layer.C[p][head]:[]);
+ A=[0,1].map(p=>F?layer.a[p][head]:[]);
+ idx=Math.max(0,layer.i.indexOf(old));hoverIndex=null;
+ if(l!==3&&end===16383)end=512;
+ domainButtons[2].hidden=l!==3;
+ headButtons.forEach((b,h)=>b.setAttribute('aria-pressed',String(h===head)));
+ ui.which.replaceChildren();
+ layer.i.forEach((f,j)=>ui.which.add(new Option('i = '+f,j)));
+ ui.which.value=String(idx);ui.score.querySelector('[value="one"]').disabled=!F;
+ if(!F&&ui.score.value==='one')ui.score.value='raw';
+ $('freqs').hidden=!F;$('empty').hidden=!!F;
+ buildTable();recompute();drawSpectrum();
+}
+function recompute(){
+ mode=ui.score.value;ui.which.hidden=mode!=='one';
+ domainButtons.forEach(b=>b.setAttribute('aria-pressed',String(+b.value===end)));
+ metalabel();
+ $('sheet').href='figures/'+ui.model.value+'/layer_'+(Number(ui.layer.value)+1)+(end===16383?'_global':'')+'.png';
+ series=[0,1].map(p=>Float64Array.from({length:end+1},(_,x)=>score(p,x)));
+ for(let p=0;p<2;p++){
+  const v=series[p],peak=v.reduce((i,q,t)=>q>v[i]?t:i,0);
+  $('actual'+p).textContent='f('+dist[p]+') = '+fmt(score(p,dist[p]));
+  $('key'+p).textContent='n = '+(95-dist[p])+'　·　N = '+fmt(N[p])+'　·　区间内最大值 '+fmt(v[peak],4)+(layer.i.length?'（x = '+peak+'）':'（恒定）');
+ }
+ $('distance').max=$('slider').max=end;cursor=Math.min(end,cursor);
+ $('sample').textContent='每条曲线 '+(end+1).toLocaleString('en-US')+' 个整数距离';
+ $('distanceNote').textContent='蓝色圆点标出真实距离 1。'+(end<87?'橙色菱形对应的真实距离 87 在当前范围外。':'橙色菱形标出真实距离 87。')+
+ (end>512?' 全局层逐整数计算并绘制，包括同一像素内的极值。':'')+' 移动指针或调整滑块可读数。';
+ drawBase();setCursor(cursor);highlightRow();
+}
+function prepare(canvas){
+ const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.max(1,window.devicePixelRatio||1);
+ if(w<100||h<70)return null;
+ canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+ const ctx=canvas.getContext('2d');ctx.scale(canvas.width/w,canvas.height/h);
+ ctx.font='12px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+ ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineCap='round';
+ return {w,h,ctx};
+}
+function line(ctx,x0,y0,x1,y1,color,lw=1,dash=[]){
+ ctx.setLineDash(dash);ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.beginPath();
+ ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();ctx.setLineDash([]);
+}
+function label(ctx,x,y,v,align='center',col='#536b7c'){
+ ctx.fillStyle=col;ctx.textAlign=align;ctx.fillText(v,x,y);
+}
+function mark(ctx,p,x,y,r,border=1.2){
+ ctx.fillStyle=c[p];ctx.strokeStyle='white';ctx.lineWidth=border;ctx.beginPath();
+ if(p===0)ctx.arc(x,y,r,0,twopi);
+ else{r*=1.23;ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath()}
+ ctx.fill();if(border)ctx.stroke();
+}
+function axes(ctx,w,h,arr,log=false,stem=false){
+ let lo=Infinity,hi=-Infinity;
+ for(const v of arr)if(v!=null&&Number.isFinite(v)&&(!log||v>0)){
+  const n=log?Math.log10(v):v;lo=Math.min(lo,n);hi=Math.max(hi,n);
+ }
+ if(!Number.isFinite(lo)){lo=0;hi=1}
+ if(stem&&!log)lo=0;
+ const span=hi-lo||Math.max(1,Math.abs(lo)*.1);
+ const ideal=span/Math.max(3,Math.floor((h-70)/46)),unit=10**Math.floor(Math.log10(ideal));
+ const step=log?Math.max(1,Math.ceil(ideal)):unit*[1,2,2.5,5,10].find(n=>n*unit>=ideal);
+ const low=stem&&!log?0:Math.floor((lo-span*.035)/step),high=Math.ceil((hi+span*.035)/step);
+ const top=16,bottom=h-48,right=w-17;
+ const Y=v=>bottom-(bottom-top)*((log?Math.log10(v):v)/step-low)/(high-low);
+ const text=v=>v===0?'0':Math.abs(v)<.001||Math.abs(v)>=1e5?v.toExponential(1).replace('.0e','e'):String(+v.toPrecision(7));
+ const ticks=[];
+ for(let t=low;t<=high;t++){const v=log?10**(step*t):step*t;ticks.push([Y(v),text(v),t===0&&!log])}
+ const left=Math.max(39,Math.ceil(Math.max(...ticks.map(r=>ctx.measureText(r[1]).width)))+14);
+ for(const [y,word,zero] of ticks){
+  line(ctx,left,y,right,y,zero?'#a3b4c0':'#dde6ec',zero?1.25:1);label(ctx,left-8,y,word,'right');
+ }
+ return {left,right,top,bottom,Y};
+}
+function drawBase(){
+ const canvas=$('plot'),size=prepare(canvas);if(!size)return;
+ const {ctx,w,h}=size;
+ const {left,right,top,bottom,Y}=axes(ctx,w,h,[...series[0],...series[1]]);
+ const X=v=>left+(right-left)*v/end;
+ geometry={ctx,w,h,left,right,top,bottom,X,Y};
+ const count=right-left<(end>512?560:390)?4:8;
+ for(let j=0;j<=count;j++){
+  const v=j===count?end:j*(end===16383?16384:end)/count;
+  line(ctx,X(v),top,X(v),bottom,'#e6edf2');
+  label(ctx,X(v),bottom+17,v,j===count&&v>999?'right':'center');
+ }
+ label(ctx,(left+right)/2,h-9,'相对距离 x = m − n（token）');
+ for(let p=0;p<2;p++)if(dist[p]<=end)line(ctx,X(dist[p]),top,X(dist[p]),bottom,c[p]+'aa',1.35,[3,4]);
+ for(let p=0;p<2;p++){
+  const v=series[p],dense=end>right-left;
+  ctx.strokeStyle=c[p];ctx.lineWidth=dense?1.05:2.15;ctx.globalAlpha=dense?.72:.96;
+  ctx.beginPath();ctx.moveTo(X(0),Y(v[0]));
+  // Every integer distance contributes a vertex, including all 16,384 global positions.
+  for(let j=1;j<=end;j++)ctx.lineTo(X(j),Y(v[j]));
+  ctx.stroke();ctx.globalAlpha=1;
+  if(end===32)for(let i=0;i<=end;i++)mark(ctx,p,X(i),Y(v[i]),2.7,.55);
+ }
+ for(let p=0;p<2;p++)if(dist[p]<=end)mark(ctx,p,X(dist[p]),Y(series[p][dist[p]]),6,2);
+ baseCanvas.width=canvas.width;baseCanvas.height=canvas.height;baseCanvas.getContext('2d').drawImage(canvas,0,0);
+}
+function setCursor(x){
+ cursor=clamp(Math.round(x),0,end);
+ $('distance').value=$('slider').value=cursor;
+ for(let p=0;p<2;p++)$('live'+p).textContent=names[p]+'  '+fmt(series[p][cursor],6);
+ if(!geometry)return;
+ const {ctx,w,h,top,bottom,X,Y}=geometry;
+ ctx.clearRect(0,0,w,h);ctx.drawImage(baseCanvas,0,0,w,h);
+ line(ctx,X(cursor),top,X(cursor),bottom,'#324b60',1,[5,4]);
+ for(let p=0;p<2;p++)mark(ctx,p,X(cursor),Y(series[p][cursor]),4.2);
+}
+function buildTable(){
+ const table=$('table');table.replaceChildren();tableRows=[];$('wrap').scrollTop=0;
+ layer.i.forEach((f,j)=>{
+  const row=document.createElement('tr'),cell=document.createElement('td'),b=document.createElement('button');
+  b.textContent=f;b.title='查看 i = '+f+' 的单频贡献';b.onclick=()=>pick(j,true);cell.append(b);row.append(cell);
+  for(const [i,n] of [layer.theta[j],twopi/layer.theta[j],C[0][j],C[1][j],A[0][j],A[1][j]].entries()){
+   const td=document.createElement('td');td.textContent=precise(n);td.title=n==null?'相位未定义':String(n);
+   if(i>=2)td.className='c'+(i%2);row.append(td);
+  }
+  tableRows.push(row);table.append(row);
+ });
+}
+function highlightRow(){
+ tableRows.forEach((row,j)=>row.classList.toggle('selected',mode==='one'&&j===idx));
+}
+function drawSpectrum(){
+ if(!layer.i.length)return;
+ for(const id of ['C','a']){
+  const cvs=$(id),size=prepare(cvs);if(!size)continue;
+  const {ctx,w,h}=size,log=$('log'+id).checked,arr=id==='C'?C:A;
+  const {left,right,top,bottom,Y}=axes(ctx,w,h,[...arr[0],...arr[1]],log,true);
+  const F=layer.i.length,pitch=(right-left)/F,offset=Math.min(5,pitch*.21);
+  const X=j=>left+pitch*(j+.5);
+  spectra[id]={left,right,pitch};
+  const inspect=hoverIndex??(mode==='one'?idx:null);
+  if(inspect!=null){
+   ctx.fillStyle='rgba(13,108,96,.09)';
+   const band=Math.min(48,pitch);ctx.fillRect(X(inspect)-band/2,top,band,bottom-top);
+  }
+  const every=Math.ceil(25/pitch);
+  for(let j=0;j<F;j++){
+   if(j%every===0||j===F-1&&j%every>=every*.8)label(ctx,X(j),bottom+17,layer.i[j]);
+   for(let p=0;p<2;p++){
+    const v=arr[p][j];if(v==null||log&&v<=0)continue;
+    const x=X(j)+(p?offset:-offset),y=Y(v),r=clamp(pitch*.145,1.3,4.6);
+    line(ctx,x,bottom,x,y,c[p]+'88',Math.max(1,r*.63));mark(ctx,p,x,y,r,r>2?1:0);
+   }
+  }
+  label(ctx,(left+right)/2,h-9,'原频率编号 i');
+  const j=inspect??C[0].reduce((best,v,j)=>v>C[0][best]?j:best,0);
+  const value=$(id==='C'?'readC':'reada');
+  value.innerHTML='<b>i = '+layer.i[j]+'</b>'+[0,1].map(p=>'<span class="num c'+p+'">'+names[p]+' '+fmt(arr[p][j])+'</span>').join('');
+ }
+}
+function pick(j,scroll){
+ if(j<0||j>=layer.i.length)return;
+ idx=j;hoverIndex=null;ui.which.value=String(j);ui.score.value='one';recompute();drawSpectrum();
+ if(scroll)$('score').scrollIntoView({block:'start',behavior:'instant'});
+}
+for(const select of [ui.model,ui.layer])select.onchange=update;
+for(const b of domainButtons)b.onclick=()=>{end=+b.value;recompute()};
+ui.score.onchange=()=>{recompute();drawSpectrum()};
+ui.which.onchange=()=>pick(Number(ui.which.value),false);
+$('slider').oninput=e=>setCursor(+e.target.value);
+$('distance').onchange=e=>setCursor(Number(e.target.value)||0);
+for(const kind of ['pointermove','pointerdown'])$('plot').addEventListener(kind,e=>{
+ if(!geometry)return;const {left,right}=geometry;
+ setCursor((e.clientX-$('plot').getBoundingClientRect().left-left)*end/(right-left));
+});
+for(const id of ['C','a']){
+ const canvas=$(id);
+ const find=e=>{const {left,pitch}=spectra[id];return clamp(Math.floor((e.clientX-canvas.getBoundingClientRect().left-left)/pitch),0,layer.i.length-1)};
+ canvas.onpointermove=e=>{const j=find(e);if(j!==hoverIndex){hoverIndex=j;drawSpectrum()}};
+ canvas.onpointerleave=()=>{hoverIndex=null;drawSpectrum()};
+ canvas.onclick=e=>pick(find(e),true);$('log'+id).onchange=drawSpectrum;
+}
+update();
+const observer=new ResizeObserver(()=>{drawBase();setCursor(cursor);drawSpectrum()});
+for(const id of ['plot','C','a'])observer.observe($(id));
+</script>
+</body>
+</html>

@@ -1,0 +1,93 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RoPE 的距离响应 · 0.8B</title>
+<style>
+*{box-sizing:border-box}body{background:#f5f7f8;color:#17364b;font:15px/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;font-variant-numeric:tabular-nums}main{max-width:1230px;margin:0 auto;padding:24px 24px 38px;border-top:5px solid #00796b}header,.row,.controls,.tools,.tabs,.chips{display:flex;align-items:center;flex-wrap:wrap;gap:10px}.row,header,.controls{justify-content:space-between}small,.hint,footer{font-size:13px;color:#4d6576}h1,h2,p{margin:0}h1{font-size:30px;margin:4px 0 3px;letter-spacing:-.6px}h2{font-size:17px}.tag{font-size:14px;color:#007568;font-weight:650}button,select,input{font:inherit;accent-color:#00796b}button,select{cursor:pointer;color:#274860;border:1px solid #c8d9df;border-radius:7px;background:#fff;padding:6px 11px}button:hover,select:hover{border-color:#008b77}button.active{background:#006f63;color:#fff;border-color:#006f63}section{padding:18px 21px;margin-top:16px;background:white;border:1px solid #dce5e8;border-radius:13px}#head{font:bold 17px Menlo,monospace;padding:8px 12px}#presets button{padding:4px 9px;font-size:13px}#op{margin-top:14px;padding:13px 16px;border-radius:8px;background:#edf6f4;display:flex;align-items:center;gap:16px;flex-wrap:wrap}#op strong{font:600 16px/1.5 Menlo,monospace;color:#006357}#op span{font-size:14px;flex:1;min-width:225px}.controls{margin-top:14px}.controls label{display:flex;align-items:center;gap:8px;flex:1;min-width:235px}.controls input{flex:1;min-width:80px}.controls b{color:#006e60;min-width:55px}#bands{display:flex;gap:5px}#bands button{font-size:14px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}.stats>div{padding:12px;background:#f3f7f9;border-radius:6px}.stats b{font:600 19px/1.8 Menlo,monospace;display:block;color:#007366}.plots{display:grid;grid-template-columns:1fr 1.6fr;gap:16px;margin-top:15px}.plots article{min-width:0}.plots b{font-size:14px}canvas{width:100%;height:275px;display:block;cursor:crosshair;touch-action:pan-y}.legend{font-size:14px;color:#405b71;display:flex;gap:12px;flex-wrap:wrap}.key:before{display:inline-block;width:21px;height:3px;vertical-align:middle;content:"";background:#899ab5;margin-right:5px}.key.after:before{background:#00776b}.key.peak:before{background:#ca551b;border-radius:50%;height:9px;width:9px}#num{flex:1}#live{font:14px Menlo,monospace;display:block;color:#175579}#slider{padding:10px 0 0;border-top:1px solid #d9e3e7}#slider input{min-width:80px}#reset{font-size:13px}.notes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}.notes div{padding:12px 15px;background:#edf2f5;border-radius:9px;font-size:14px}.notes b{display:block;margin-bottom:4px}footer{margin-top:15px}.mono{font-family:Menlo,monospace}[hidden]{display:none!important}
+@media(max-width:800px){main{padding:12px}section{padding:14px}h1{font-size:23px}.plots,.notes{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats b{font-size:15px}.tabs,.chips{gap:5px}.tabs button{font-size:13px;padding:5px 7px}canvas{height:226px}#op strong{font-size:13px}#head{font-size:15px}.controls label{flex-basis:100%}}
+</style>
+<main><header><div><div class="tag">0.8B　 /　局部注意力　 /　360 个头</div><h1>旋转之外，距离还可以改变什么？</h1><p class="hint">固定每个头的平均系数，查看变换怎样改变 0–512 个 token 内的相对分数。</p></div><div class="tools"><select aria-label="查询头" id="head"></select><button id="reset">重置</button></div></header>
+<div id="presets" class="chips" style="margin-top:12px"><small>示例头</small></div>
+<section><div class="tabs" id="modes"></div><div id="op"><strong id="formula"></strong><span id="explain"></span></div>
+<div class="controls"><div id="bands"></div><label><span id="name1"></span><input type="range" id="a"><b id="v1"></b></label><label id="ctrl2"><span id="name2"></span><input type="range" id="b"><b id="v2"></b></label></div></section>
+<section>
+<div class="row"><h2>距离响应　<span class="hint">原始点积单位，橙点标记改动后的整窗峰位</span></h2><div class="legend"><span class="key">原始 RoPE</span><span class="key after">改动后</span><span class="key peak">新峰位</span></div></div>
+<div class="stats"><div><small>最高分距离</small><b id="peak"></b></div><div><small>前一位　d = 1</small><b id="close"></b></div><div><small>远处　d = 428</small><b id="far"></b></div><div><small>前一位减去后半窗最高分</small><b id="gap"></b></div></div>
+<div class="plots"><article><b>近距离　0–16</b><canvas id="near"></canvas></article><article><b>完整窗口　0–512</b><canvas id="wide"></canvas></article></div>
+<div class="tools" id="slider"><label for="num" id="dist"></label><input id="num" type="range" min="0" max="512" value="428"><span id="live"></span><button id="jump">跳到新峰位</button></div>
+</section>
+<div class="notes"><div><b>为什么负数会升高？</b>振幅衰减把正负分数一起推向零。要让远处的未归一化注意力权重乘上衰减因子，选“线性惩罚”，比较同一位置的改动前后。</div><div><b>如何读这个实验？</b>每条曲线固定原实验 32 行可见对的平均 A、B，未加入 NoPE。附加偏置乘 √128 后显示在相同的纵轴上。两图纵轴独立。</div></div>
+<footer>移动指针或拖动距离滑条读数。真实注意力还会受内容分数、可见键和 softmax 影响。当前页面模拟分数变化，没有重新训练模型。</footer></main>
+<script>
+const db=@@DATA@@;
+const $=id=>document.getElementById(id),rt=Math.sqrt(128),idx=Array.from({length:513},(_,i)=>i);
+const modes=[
+ ['振幅衰减','Fᵢ(d) × 2^(−d/H)','只改变选中频率的振幅，H 是振幅减半的距离。试试只衰减高频和只衰减 i=7。',['半衰距离 H',1,512,1,128]],
+ ['线性惩罚','b(d) = −ln(2) · d/H','每经过 H 个 token，未归一化的注意力权重相对原值减半。也可由带常数坐标的线性剪切实现。',['半衰距离 H',1,512,1,128]],
+ ['衰减剪切 · 单峰','b(d) = b₀ · (d/r) · exp(1−d/r)','一个正的单峰偏置，自己的峰在 r 处。调大 r，可专门奖励中距离。负系数会变成谷。',['目标距离 r',1,512,1,1],['峰高 b₀',-8,8,.25,2]],
+ ['饱和惩罚','b(d) = −α · (1−2^(−d/H))','近处快速下降，远处惩罚逐渐接近上限 α，允许较强的远程内容匹配胜出。',['半衰距离 H',1,512,1,64],['上限 α',0,12,.25,4]],
+ ['改变转速','θᵢ → s · θᵢ','选中的频率转得越慢，周期就越长。s 为零时，该项退化成不随距离变化的点积。',['转速倍数 s',0,3,.01,.6]],
+ ['跨边界变速','d′ = d + (s−1) max(0,d−D)','示意在距查询 D 处设置边界。更早的每一步相当于 s 步，模拟内容控制的累计位置。这里的边界由你指定。',['边界距离 D',0,512,1,32],['边界外转速 s',0,3,.025,.25]]
+];
+let mode=0,band=0,cur=428,orig=[],alt=[],best=1;
+function btn(box,s,fn){let q=document.createElement('button');q.textContent=s;q.onclick=fn;$(box).append(q);return q}
+const heads=Object.keys(db.heads);
+for(let key of heads)$('head').add(new Option(key,key));
+for(let key of ['L02Q21','L01Q01','L05Q18','L07Q09','L18Q00'])btn('presets',key,()=>{$('head').value=key;refresh()});
+modes.forEach((x,i)=>btn('modes',x[0],()=>setMode(i)));
+['高频 i=0–2','仅 i=7','全部 16 项'].forEach((x,i)=>btn('bands',x,()=>{band=i;refresh()}));
+function active(el,j){[...$(el).querySelectorAll('button')].forEach((q,i)=>{q.classList.toggle('active',i===j);q.setAttribute('aria-pressed',i===j?'true':'false')})}
+function setMode(i){mode=i;let a=modes[i];active('modes',i);$('formula').textContent=a[1];$('explain').textContent=a[2];$('bands').hidden=![0,4,5].includes(i);$('ctrl2').hidden=!a[4];[3,4].forEach((k,j)=>{if(a[k]){let [n,lo,hi,st,v]=a[k],p=$(j?'b':'a');$('name'+(j+1)).textContent=n;p.min=lo;p.max=hi;p.step=st;p.value=v}});refresh()}
+function maxAt(y){return y.indexOf(Math.max(...y))}
+function refresh(){
+  let label=$('head').value,[A,B]=db.heads[label],a=+$('a').value,b=+$('b').value;
+  $('v1').textContent=a;$('v2').textContent=b;active('bands',band);
+  [...$('presets').querySelectorAll('button')].forEach(q=>q.classList.toggle('active',q.textContent===label));
+  orig=[];alt=[];
+  for(let d of idx){
+    let base=0,out=0;
+    for(let i=0;i<16;i++){
+      let w=db.theta[i],fn=x=>A[i]*Math.cos(w*x)+B[i]*Math.sin(w*x),z=fn(d);
+      base+=z;
+      if((band===0&&i<3)||(band===1&&i===7)||band===2){
+        if(mode===0) z*=2**(-d/a);
+        if(mode===4) z=fn(d*a);
+        if(mode===5) z=fn(d+(b-1)*Math.max(0,d-a));
+      }
+      out+=z;
+    }
+    if(mode===1)out-=rt*Math.LN2*d/a;
+    if(mode===2)out+=rt*b*d/a*Math.exp(1-d/a);
+    if(mode===3)out-=rt*b*(1-2**(-d/a));
+    orig.push(base);alt.push(out);
+  }
+  best=maxAt(alt);
+  $('peak').textContent=maxAt(orig)+' → '+best;
+  const pair=(u,v)=>u.toFixed(2)+' → '+v.toFixed(2);
+  $('close').textContent=pair(orig[1],alt[1]);$('far').textContent=pair(orig[428],alt[428]);
+  const margin=y=>y[1]-Math.max(...y.slice(256));$('gap').textContent=pair(margin(orig),margin(alt));paint()
+}
+function plot(id,n){
+ let v=$(id),W=v.clientWidth,H=v.clientHeight,dpr=window.devicePixelRatio||1;
+ if(!W)return;
+ v.width=W*dpr;v.height=H*dpr;let c=v.getContext('2d');c.scale(dpr,dpr);
+ const lo=Math.min(...orig.slice(0,n+1),...alt.slice(0,n+1)),hi=Math.max(...orig.slice(0,n+1),...alt.slice(0,n+1));
+ const sx=d=>53+(W-71)*d/n,sy=x=>H-33-(x-lo)/(hi-lo||1)*(H-53);
+ function line(x,y,u,z,col,width=1){c.beginPath();c.moveTo(x,y);c.lineTo(u,z);c.strokeStyle=col;c.lineWidth=width;c.stroke()}
+ function circle(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill();c.strokeStyle='white';c.lineWidth=1;c.stroke()}
+ c.font='12px Menlo, monospace';c.textAlign='right';c.fillStyle='#4c6575';c.textBaseline='middle';
+ for(let i=0;i<5;i++){let value=lo+(hi-lo)*i/4,y=sy(value);line(53,y,W-18,y,'#dfe9ec');c.fillText(value.toFixed(Math.abs(value)>=100?0:1),47,y)}
+ if(lo<0&&hi>0)line(53,sy(0),W-18,sy(0),'#a5bac2');
+ c.textAlign='center';
+ for(let j=0;j<=8;j++){if(W<420&&j%2)continue;let x=sx(n*j/8);line(x,20,x,H-33,'#e1eaee');c.fillText(n*j/8,x,H-14)}
+ for(let [arr,col]of [[orig,'#899ab5'],[alt,'#00776b']]){
+   c.strokeStyle=col;c.lineWidth=n===16?2.5:1.55;c.lineJoin='round';c.beginPath();
+   for(let d=0;d<=n;d++){if(d)c.lineTo(sx(d),sy(arr[d]));else c.moveTo(sx(d),sy(arr[d]))}c.stroke();
+   if(n===16)for(let d=0;d<=n;d++)circle(sx(d),sy(arr[d]),3.5,col)
+ }
+ if(cur<=n){line(sx(cur),12,sx(cur),H-33,'#23365075');circle(sx(cur),sy(alt[cur]),4.5,'#00776b')}
+ if(best<=n)circle(sx(best),sy(alt[best]),5.2,'#ca551b');
+}
+function paint(){plot('near',16);plot('wide',512);$('num').value=cur;$('dist').textContent='d = '+cur;$('live').textContent=orig[cur].toFixed(3)+' → '+alt[cur].toFixed(3)+'   Δ '+(alt[cur]-orig[cur]).toFixed(3)}
+for(let [name,n] of [['near',16],['wide',512]]){let v=$(name);v.onpointermove=v.onpointerdown=ev=>{let x=ev.clientX-v.getBoundingClientRect().left;cur=Math.min(n,Math.max(0,Math.round((x-53)*n/(v.clientWidth-71))));paint()}}
+$('num').oninput=()=>{cur=+$('num').value;paint()};$('a').oninput=$('b').oninput=$('head').onchange=refresh;
+$('jump').onclick=()=>{cur=best;paint()};window.onresize=paint;
+$('reset').onclick=()=>{$('head').value='L02Q21';cur=428;band=0;setMode(0)};$('reset').onclick()
+</script></html>
