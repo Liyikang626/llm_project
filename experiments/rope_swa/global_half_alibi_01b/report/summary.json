@@ -1,0 +1,142 @@
+{
+  "rope": {
+    "final_val_loss": 1.9829716493671303,
+    "best_val_loss": 1.9829716493671303,
+    "final_minus_rope": 0.0,
+    "final_ppl": 7.264297888714834,
+    "ppl_relative_percent": 0.0,
+    "steps": 3815,
+    "tokens": 2000158720,
+    "validation_points": 20,
+    "train_step_seconds_sum": 972.4411976244301,
+    "jsonl_sha256": "8f99669a049cb4886c03023eade24d4c21cd1a903ab5d860f0e53ffce60b1c2d"
+  },
+  "fixed": {
+    "final_val_loss": 1.9935892991277766,
+    "best_val_loss": 1.9935892991277766,
+    "final_minus_rope": 0.010617649760646275,
+    "final_ppl": 7.341838580952592,
+    "ppl_relative_percent": 1.0674217030419157,
+    "steps": 3815,
+    "tokens": 2000158720,
+    "validation_points": 20,
+    "train_step_seconds_sum": 1077.4156535407528,
+    "jsonl_sha256": "5ca86f639dfed9197488a08f4014f184026978930380eb48c2a8a174910eb232",
+    "slurm_wall_seconds": 1147,
+    "h100_gpu_hours": 1.2744444444444445,
+    "swanlab": "https://swanlab.cn/@liyikang24/llm_from_scratch/runs/1bcyxk61"
+  },
+  "learned": {
+    "final_val_loss": 1.992019821025887,
+    "best_val_loss": 1.992019821025887,
+    "final_minus_rope": 0.00904817165875671,
+    "final_ppl": 7.330324763777603,
+    "ppl_relative_percent": 0.9089230105134136,
+    "steps": 3815,
+    "tokens": 2000158720,
+    "validation_points": 20,
+    "train_step_seconds_sum": 1010.2585921119899,
+    "jsonl_sha256": "a9c1345ea0750904e511791669237369906b689b9191015f80a323375f704828",
+    "slurm_wall_seconds": 1056,
+    "h100_gpu_hours": 1.1733333333333333,
+    "swanlab": "https://swanlab.cn/@liyikang24/llm_from_scratch/runs/wo4uvxka"
+  },
+  "slopes": [
+    {
+      "head": 0,
+      "initial": 0.5,
+      "final": 0.5276578068733215,
+      "final_initial_ratio": 1.055315613746643,
+      "max_ratio": 1.306841492652893,
+      "max_ratio_step": 400,
+      "initial_efold_tokens": 2.0,
+      "final_efold_tokens": 1.895167638901393
+    },
+    {
+      "head": 1,
+      "initial": 0.25,
+      "final": 0.23994630575180054,
+      "final_initial_ratio": 0.9597852230072021,
+      "max_ratio": 1.224287748336792,
+      "max_ratio_step": 400,
+      "initial_efold_tokens": 4.0,
+      "final_efold_tokens": 4.167599067077932
+    },
+    {
+      "head": 2,
+      "initial": 0.125,
+      "final": 0.17038971185684204,
+      "final_initial_ratio": 1.3631176948547363,
+      "max_ratio": 1.4893425703048706,
+      "max_ratio_step": 800,
+      "initial_efold_tokens": 8.0,
+      "final_efold_tokens": 5.868898944087538
+    },
+    {
+      "head": 3,
+      "initial": 0.0625,
+      "final": 0.07921695709228516,
+      "final_initial_ratio": 1.2674713134765625,
+      "max_ratio": 1.3647806644439697,
+      "max_ratio_step": 800,
+      "initial_efold_tokens": 16.0,
+      "final_efold_tokens": 12.62355986275808
+    },
+    {
+      "head": 4,
+      "initial": 0.03125,
+      "final": 0.05379706993699074,
+      "final_initial_ratio": 1.7215062379837036,
+      "max_ratio": 1.80946683883667,
+      "max_ratio_step": 800,
+      "initial_efold_tokens": 32.0,
+      "final_efold_tokens": 18.588372957323507
+    },
+    {
+      "head": 5,
+      "initial": 0.015625,
+      "final": 0.027116235345602036,
+      "final_initial_ratio": 1.7354390621185303,
+      "max_ratio": 1.8200018405914307,
+      "max_ratio_step": 800,
+      "initial_efold_tokens": 64.0,
+      "final_efold_tokens": 36.87827558858348
+    }
+  ],
+  "checks": {
+    "complete_steps": true,
+    "all_metrics_finite": true,
+    "matched_fields": [
+      "rope_dim",
+      "rope_theta",
+      "seed",
+      "data_seed",
+      "seq_len",
+      "global_batch",
+      "world_size",
+      "microbatch",
+      "grad_accum",
+      "steps",
+      "warmup",
+      "peak_lr",
+      "min_lr",
+      "rope_dim_by_layer",
+      "frequency_denominator",
+      "swa_window"
+    ],
+    "baseline": "bias_swa A/s42/192297 (full original 32-coordinate RoPE, no additional bias)",
+    "source_commit": "403548274bfe971b2366fb68d3878236fc8b4368",
+    "baseline_kernel": "zero-bias Flex local; FA3 global",
+    "treatment_kernel": "FA3 local; Flex global",
+    "independent_training_seeds": 1,
+    "note": "Repeated validation steps are not independent seed replicates. No new GPU evaluations were run.",
+    "four_rank_gpu_preflight_and_final_markers": true,
+    "max_preflight_relative_norm_errors": {
+      "output": 0.00182445312384516,
+      "q_grad": 0.002940697595477104,
+      "k_grad": 0.002900365274399519,
+      "v_grad": 0.0025704053696244955,
+      "slope_grad": 0.00618704641237855
+    }
+  }
+}
