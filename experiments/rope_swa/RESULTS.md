@@ -15,6 +15,7 @@
 | I 组加密 16 对 | [对照曲线](rope16_band07/comparison.png) · [逐层表](rope16_band07/figures/) | [频率表](rope16_band07/grid.csv) · [复评](rope16_band07/validation.csv) |
 | 训练中的 RoPE 与 NoPE | [全程](training_share/trajectory.png) · [早期多种子](training_share/multiseed/early.png) | [逐步](training_share/training_steps.csv) · [多种子](training_share/multiseed/steps.csv) |
 | 0.8B 逐头分析 | [概览](rope08/figures/overview.png) · [QK 分解](rope08/qk_parts/parts.png) · [固定系数](rope08_fixed/atlas_visible.png) | [20 层 480 个头](rope08/data/rope.csv) · [贡献占比](rope08/qk_parts/by_head.csv) |
+| 0.8B 长文外推，194393 / 194394 | [详细报告](rope08_extrapolation/report/README.md) · [三组得分](rope08_extrapolation/report/ruler_comparison.png) · [64K 答案位置](rope08_extrapolation/report/ruler_depth.png) | [逐长度得分](rope08_extrapolation/report/scores.csv) · [配对统计](rope08_extrapolation/report/paired_statistics.csv) |
 | 前一位偏好与跨层前缀匹配 | [第 2 层 KV3](rope08_kv3/qk.png) · [干预分析](rope08_i0/induction/README.md) | [相位](rope08_i0/phase_test.csv) · [损失](rope08_i0/phase_loss.csv) |
 | 全局层的长文外推假设 | [固定系数扫距](rope_long_context/README.md) · [停转 11、12](rope_long_context/drop1112/README.md) | [逐头结果](rope_long_context/drop1112/heads.csv) · [距离分箱](rope_long_context/drop1112/scores.csv) |
 

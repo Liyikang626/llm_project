@@ -1,0 +1,49 @@
+{
+  "evaluation_commit": "38294d69f2e8883055f8b1e3287ba03c79469a8e",
+  "kernel_commit": "b66884e2df012a313e36177118a711ef8e339dc4",
+  "ruler_commit": "db43f92ff634bbce1c33d1fb15858aec4bba509a",
+  "jobs": {
+    "paired": 194393,
+    "yarn": 194394
+  },
+  "sample_sha256": {
+    "results/194387/data/2048/niah_single_1/validation.jsonl": "63eb135784d1828fa395e14c991e42306c3932810a20225cfd0a96d55d547458",
+    "results/194387/data/2048/niah_multikey_2/validation.jsonl": "f613233d4385c74e0a6d517f777fb10675f8a296e4c972fbbe08c1c85ce4801b",
+    "results/194387/data/4096/niah_single_1/validation.jsonl": "7ea622c6f5bec136e44b2e21edf0f066458a1a257ac96feba88b0161e14ab96b",
+    "results/194387/data/4096/niah_multikey_2/validation.jsonl": "419653b4e4fbec40ca1841e61a86ec04133929d21a80fcb60cb3ed938bc98184",
+    "results/194387/data/8192/niah_single_1/validation.jsonl": "3b05e1b0111c3dd3d61fe45645b61e686eb3536e14871cf2804f531e7ee5dd9f",
+    "results/194387/data/8192/niah_multikey_2/validation.jsonl": "265218b841012cf47efaf36ba043af4ed06bf757f3a29ce760944924bea8584e",
+    "results/194387/data/16384/niah_single_1/validation.jsonl": "785eb74ac65c9f1d73671e00d3b53b024753735513c3c43121774a3087f8c2a4",
+    "results/194387/data/16384/niah_multikey_2/validation.jsonl": "64e2875ee964b20c8c7f1c9ac4c3895894fbed359700a5a70f58666ad682884b",
+    "results/194387/data/32768/niah_single_1/validation.jsonl": "85c347e3f8d689a38a5ba569f28e10364e0aa7182432700b4c6ea4b6d74c9f77",
+    "results/194387/data/32768/niah_multikey_2/validation.jsonl": "0365c2eee7cf81241e8edc6f2e6c906a04e199e5899b6d9b239d7128fd9dc0f3",
+    "results/194387/data/65536/niah_single_1/validation.jsonl": "1209294e76e6406bb9f9fa677c209839f995cd954c5b7a9b95b453943467a28f",
+    "results/194387/data/65536/niah_multikey_2/validation.jsonl": "2bacbaf165186d3a181e7e486a169cf4f42623cefdf3055c18deb9e9a39f0e8f"
+  },
+  "yarn": {
+    "rope_type": "yarn",
+    "factor": 4.0,
+    "original_max_position_embeddings": 16384,
+    "target_max_position_embeddings": 65536,
+    "rope_theta": 100000.0,
+    "rotary_dim": 32,
+    "beta_fast": 32.0,
+    "beta_slow": 1.0,
+    "extrapolation_factor": 1.0,
+    "attention_factor": 1.138629436111989,
+    "scope": "all 20 layers, original 32 rotary coordinates; remaining 96 NoPE unchanged",
+    "policy": "static factor 4 at every evaluated length, no additional training"
+  },
+  "curves": {
+    "paired": "https://swanlab.cn/@liyikang24/llm_from_scratch/runs/zkrxzqt7",
+    "yarn": "https://swanlab.cn/@liyikang24/llm_from_scratch/runs/fu3xmxsh"
+  },
+  "input_audit": {
+    "rows_per_model": 384,
+    "total_predictions": 1152,
+    "same_prompt_hash_reference_and_tokens": true,
+    "official_scores_recomputed_locally": true,
+    "no_missing_or_duplicate_keys": true,
+    "multikey_first_number_scores_match_official": true
+  }
+}

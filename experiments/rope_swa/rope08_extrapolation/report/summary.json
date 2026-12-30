@@ -1,0 +1,211 @@
+{
+  "samples_per_model": 384,
+  "total_predictions": 1152,
+  "prompts_identical": true,
+  "official_scores_recomputed": true,
+  "first_number_scores_identical_for_multikey": true,
+  "simple_task_format_exception": "Baseline 64K index25 repeats trailing digits after correct seven-digit prefix; official substring scores correct",
+  "scores": {
+    "RoPE": {
+      "niah_single_1": [
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0
+      ],
+      "niah_multikey_2": [
+        81.25,
+        90.625,
+        71.875,
+        59.375,
+        40.625,
+        12.5
+      ]
+    },
+    "ALiBi": {
+      "niah_single_1": [
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0
+      ],
+      "niah_multikey_2": [
+        87.5,
+        84.375,
+        90.625,
+        62.5,
+        37.5,
+        34.375
+      ]
+    },
+    "YaRN": {
+      "niah_single_1": [
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0,
+        100.0
+      ],
+      "niah_multikey_2": [
+        81.25,
+        75.0,
+        56.25,
+        71.875,
+        50.0,
+        28.125
+      ]
+    }
+  },
+  "paired": {
+    "ALiBi/2048": {
+      "new_correct": 4,
+      "new_incorrect": 2,
+      "mean_delta_pp": 6.25,
+      "paired_bootstrap95_pp": [
+        -9.375,
+        21.875
+      ],
+      "mcnemar_exact_unadjusted_p": 0.6875,
+      "holm12_adjusted_p": 1.0
+    },
+    "YaRN/2048": {
+      "new_correct": 2,
+      "new_incorrect": 2,
+      "mean_delta_pp": 0.0,
+      "paired_bootstrap95_pp": [
+        -12.5,
+        12.5
+      ],
+      "mcnemar_exact_unadjusted_p": 1,
+      "holm12_adjusted_p": 1.0
+    },
+    "ALiBi/4096": {
+      "new_correct": 2,
+      "new_incorrect": 4,
+      "mean_delta_pp": -6.25,
+      "paired_bootstrap95_pp": [
+        -21.875,
+        9.375
+      ],
+      "mcnemar_exact_unadjusted_p": 0.6875,
+      "holm12_adjusted_p": 1.0
+    },
+    "YaRN/4096": {
+      "new_correct": 0,
+      "new_incorrect": 5,
+      "mean_delta_pp": -15.625,
+      "paired_bootstrap95_pp": [
+        -28.125,
+        -3.125
+      ],
+      "mcnemar_exact_unadjusted_p": 0.0625,
+      "holm12_adjusted_p": 0.6875
+    },
+    "ALiBi/8192": {
+      "new_correct": 7,
+      "new_incorrect": 1,
+      "mean_delta_pp": 18.75,
+      "paired_bootstrap95_pp": [
+        3.125,
+        34.375
+      ],
+      "mcnemar_exact_unadjusted_p": 0.0703125,
+      "holm12_adjusted_p": 0.703125
+    },
+    "YaRN/8192": {
+      "new_correct": 1,
+      "new_incorrect": 6,
+      "mean_delta_pp": -15.625,
+      "paired_bootstrap95_pp": [
+        -31.25,
+        0.0
+      ],
+      "mcnemar_exact_unadjusted_p": 0.125,
+      "holm12_adjusted_p": 1.0
+    },
+    "ALiBi/16384": {
+      "new_correct": 7,
+      "new_incorrect": 6,
+      "mean_delta_pp": 3.125,
+      "paired_bootstrap95_pp": [
+        -18.75,
+        25.0
+      ],
+      "mcnemar_exact_unadjusted_p": 1,
+      "holm12_adjusted_p": 1.0
+    },
+    "YaRN/16384": {
+      "new_correct": 5,
+      "new_incorrect": 1,
+      "mean_delta_pp": 12.5,
+      "paired_bootstrap95_pp": [
+        0.0,
+        28.125
+      ],
+      "mcnemar_exact_unadjusted_p": 0.21875,
+      "holm12_adjusted_p": 1.0
+    },
+    "ALiBi/32768": {
+      "new_correct": 5,
+      "new_incorrect": 6,
+      "mean_delta_pp": -3.125,
+      "paired_bootstrap95_pp": [
+        -25.0,
+        15.625
+      ],
+      "mcnemar_exact_unadjusted_p": 1,
+      "holm12_adjusted_p": 1.0
+    },
+    "YaRN/32768": {
+      "new_correct": 6,
+      "new_incorrect": 3,
+      "mean_delta_pp": 9.375,
+      "paired_bootstrap95_pp": [
+        -9.375,
+        28.125
+      ],
+      "mcnemar_exact_unadjusted_p": 0.5078125,
+      "holm12_adjusted_p": 1.0
+    },
+    "ALiBi/65536": {
+      "new_correct": 7,
+      "new_incorrect": 0,
+      "mean_delta_pp": 21.875,
+      "paired_bootstrap95_pp": [
+        9.375,
+        37.5
+      ],
+      "mcnemar_exact_unadjusted_p": 0.015625,
+      "holm12_adjusted_p": 0.1875
+    },
+    "YaRN/65536": {
+      "new_correct": 6,
+      "new_incorrect": 1,
+      "mean_delta_pp": 15.625,
+      "paired_bootstrap95_pp": [
+        0.0,
+        31.25
+      ],
+      "mcnemar_exact_unadjusted_p": 0.125,
+      "holm12_adjusted_p": 1.0
+    }
+  },
+  "wall_seconds": {
+    "194393": 1408,
+    "194394": 544
+  },
+  "GPU_hours_current_jobs": 0.5422222222222223,
+  "GPU_hours_including_prior_failed_checks": 0.6263888888888889,
+  "limitations": [
+    "two of thirteen RULER tasks",
+    "32 cases per task and length",
+    "ALiBi seed42 versus baseline seed1234",
+    "YaRN static4x, no long-context finetuning",
+    "position bin counts are small; unadjusted tests are exploratory"
+  ]
+}
