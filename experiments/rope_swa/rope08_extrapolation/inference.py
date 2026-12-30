@@ -92,8 +92,10 @@ def attention(self,x,attention_mask,position_embeddings,past_key_values=None,
         else:
             bias=torch.zeros_like(distance,dtype=q.dtype).unsqueeze(0)
         bias=bias.masked_fill(~mask,float("-inf"))
-        out=F.scaled_dot_product_attention(q,k.repeat_interleave(q.size(1)//k.size(1),1),
-                  v.repeat_interleave(q.size(1)//v.size(1),1),attn_mask=bias)
+        out=F.scaled_dot_product_attention(q.float(),
+                  k.float().repeat_interleave(q.size(1)//k.size(1),1),
+                  v.float().repeat_interleave(q.size(1)//v.size(1),1),
+                  attn_mask=bias.float()).to(q.dtype)
     self._cached=(k[:,:,-512:].contiguous(),v[:,:,-512:].contiguous()) if local else (k,v)
     out=out.transpose(1,2).flatten(2)
     return self.o_proj(architecture.attention_gate(out,g))
