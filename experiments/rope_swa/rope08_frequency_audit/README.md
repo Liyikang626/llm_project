@@ -37,3 +37,13 @@ sbatch launch.sbatch
 ```
 
 `evaluation.sha256` 同时校验适配脚本及原始采样、参考模型、reducer、YaRN 依赖。SwanLab 在 `liyikang24/llm_from_scratch` 记录一次独立诊断 run、每个模型的行进度与耗时、最终状态及代码来源。
+
+## 结果
+
+作业 194727（CPU 正式节点，3 节点 × 8 worker，261 秒）完成三个设置 × 32 条序列的全部测量，结果归档在 [`results/`](results/)：
+
+- [`results/original/`](results/original/)：原始 RoPE（36618）
+- [`results/fixed_alibi/`](results/fixed_alibi/)：SWA 全 heads 固定 ALiBi（193908）
+- [`results/yarn4/`](results/yarn4/)：36618 权重 + 静态 factor=4 YaRN
+
+每个目录含 `rope.csv`（20 层 × 24 heads × 16 对 = 7680 条）、`by_source.csv`（三种语料分表）和 `metadata.json`（权重 SHA256、频率、缩放、精度、可见对数）。[`results/plan.json`](results/plan.json)、[`results/execution.json`](results/execution.json)、[`results/completed.json`](results/completed.json) 记录测量配置与 194706 / 194713 / 194723 / 194727 的作业状态；SwanLab run 为 [`5othevoq`](https://swanlab.cn/@liyikang24/llm_from_scratch/runs/5othevoq)。原始 `row_*.npz`、日志和大体积中间产物保留在集群原处。

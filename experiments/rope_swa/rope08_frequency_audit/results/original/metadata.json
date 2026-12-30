@@ -1,0 +1,71 @@
+{
+  "kind": "original",
+  "checkpoint": "/home/15Cu2Plus/assignment-3/runs/2026-11-28_09:28:17/model.pt",
+  "checkpoint_sha256": "33764782cbc810402f7e29bd0dc12e37b3528b346b22c3df73ec4346c0c20656",
+  "theta": [
+    1.0,
+    0.486967533826828,
+    0.23713737726211548,
+    0.11547819525003433,
+    0.05623413249850273,
+    0.0273841954767704,
+    0.013335213996469975,
+    0.006493816152215004,
+    0.003162277629598975,
+    0.0015399265103042126,
+    0.0007498941849917173,
+    0.00036517411353997886,
+    0.00017782794020604342,
+    8.6596432083752e-05,
+    4.2169649532297626e-05,
+    2.0535249859676696e-05
+  ],
+  "mscale": 1.0,
+  "checkpoint_source_dtypes": {
+    "torch.bfloat16": 243
+  },
+  "qk_precision": "CPU FP32, no GPU",
+  "accumulation": "FP64 exact visible-pair rolling reducer",
+  "global_layers": [
+    4,
+    8,
+    12,
+    16,
+    20
+  ],
+  "swa_max_distance": 512,
+  "coefficient_definition": "C from QK-Norm-before-RoPE; C_effective=mscale^2*C; C_logit=C_effective/sqrt(128)",
+  "phase_definition": "a=atan2_positive(B,A)/actual_theta; rho=C/E[hypot(A_pair,B_pair)]",
+  "validation_sha256": {
+    "climbmix": "9d84fe490c2c49c1fb3459dc424e4190d7b20f23b0a8869d68fcff3bd341255e",
+    "megamath-web-pro": "0010f20b8414841f72f14d63506dadc7c2a39c69eef839aea524890fba529daf",
+    "swallowcode-v2": "d2e4e74638a682371f0ba5f4c1b95762007b2d747500d04176d9a43f80f9eb9e"
+  },
+  "commit": "6f87e19a9933bfdd39dce082cf4f772516ab6565",
+  "rows": 32,
+  "input_tokens": 524288,
+  "coefficients": 7680,
+  "visible_pairs_per_head": [
+    195817384,
+    195817384,
+    195817384,
+    658159463,
+    195817384,
+    195817384,
+    195817384,
+    658159463,
+    195817384,
+    195817384,
+    195817384,
+    658159463,
+    195817384,
+    195817384,
+    195817384,
+    658159463,
+    195817384,
+    195817384,
+    195817384,
+    658159463
+  ],
+  "status": "completed"
+}

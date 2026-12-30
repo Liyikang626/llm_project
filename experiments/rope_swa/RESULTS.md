@@ -18,6 +18,7 @@
 | 0.8B 长文外推，194393 / 194394 | [详细报告](rope08_extrapolation/report/README.md) · [三组得分](rope08_extrapolation/report/ruler_comparison.png) · [64K 答案位置](rope08_extrapolation/report/ruler_depth.png) | [逐长度得分](rope08_extrapolation/report/scores.csv) · [配对统计](rope08_extrapolation/report/paired_statistics.csv) |
 | 前一位偏好与跨层前缀匹配 | [第 2 层 KV3](rope08_kv3/qk.png) · [干预分析](rope08_i0/induction/README.md) | [相位](rope08_i0/phase_test.csv) · [损失](rope08_i0/phase_loss.csv) |
 | 全局层的长文外推假设 | [固定系数扫距](rope_long_context/README.md) · [停转 11、12](rope_long_context/drop1112/README.md) | [逐头结果](rope_long_context/drop1112/heads.csv) · [距离分箱](rope_long_context/drop1112/scores.csv) |
+| 0.8B 逐层频率审计，194727 | [测量说明](rope08_frequency_audit/README.md) | [原始 RoPE](rope08_frequency_audit/results/original/rope.csv) · [固定 ALiBi](rope08_frequency_audit/results/fixed_alibi/rope.csv) · [YaRN 4×](rope08_frequency_audit/results/yarn4/rope.csv) |
 
 ## 使用与比较
 
