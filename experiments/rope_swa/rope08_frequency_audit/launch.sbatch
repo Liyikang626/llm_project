@@ -18,7 +18,8 @@ conda activate llmenv
 source /etc/llm-cluster/proxy-direct.sh
 export OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 OPENBLAS_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 sha256sum -c evaluation.sha256
-test "$(git rev-parse HEAD)" = "$(cat submitted_commit.txt)"+c++ -O3 -std=c++17 -fPIC -shared -fopenmp ../rope08/reduce.cpp -o reduce.so
+test "$(git rev-parse HEAD)" = "$(cat submitted_commit.txt)"
+c++ -O3 -std=c++17 -fPIC -shared -fopenmp ../rope08/reduce.cpp -o reduce.so
 srun python -Bu measure.py --plan plan.json --output "runs/$SLURM_JOB_ID"
 test -s "runs/$SLURM_JOB_ID/completed.json"
 echo "DONE $(date -Is)"
