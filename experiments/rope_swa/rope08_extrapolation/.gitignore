@@ -1,0 +1,7 @@
+__pycache__/
+results/
+*.log
+submission.json
+deps/
+wheels/
+RULER/
