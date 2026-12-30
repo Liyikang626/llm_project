@@ -107,7 +107,7 @@ def load(kind,device="cuda"):
     with torch.serialization.safe_globals([TorchVersion]):
         state=torch.load(path,map_location="cpu",mmap=True,weights_only=True)
     if kind=="baseline36618":
-        assert str(state["config"]["runtime"]["slurm_job_id"])=="36618"
+        assert str(state["training_config"]["runtime"]["slurm_job_id"])=="36618"
     else:
         assert str(state["training"]["job_id"])=="193908"
     weights={k.replace(".attn.gate.",".attn.g_proj."):v for k,v in state["model"].items()}
