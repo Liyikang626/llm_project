@@ -1,0 +1,58 @@
+{
+  "accum": 4,
+  "data_seed": 42,
+  "eod": 32770,
+  "microbatch": 2,
+  "ranks": 8,
+  "seq_len": 16384,
+  "sources": {
+    "climbmix": {
+      "names_sizes_sha256": "986fef96d1ff7655ff6d67abf5e7ecb85ad8dfb910ea8032ebc5f975000f4d3b",
+      "ordered_ids_sha256": "bcbea1361f363ffa0bd316170fb85b0d82deb5f86e6f5446946d7c28a8328cc2",
+      "sampled_bytes_sha256": {
+        "1": "4459d721c3ea8c5d4eb23b2f71895860daca67ff5c305609fd370225416dc8eb",
+        "15260": "77f59919d17540171cd107a4e13bbce22d9ef4a4f5070d98166de0d5e5857805",
+        "7630": "131fbf3e8731aabaf329a7aaca4a700d6b9cc0d459fb6f9fa5a0ca4870691956"
+      },
+      "selected": 488320,
+      "train_shards": 729,
+      "train_slices": 23589275,
+      "val_rows": 128,
+      "val_sha256": "9d84fe490c2c49c1fb3459dc424e4190d7b20f23b0a8869d68fcff3bd341255e",
+      "val_valid_targets": 2094172
+    },
+    "megamath-web-pro": {
+      "names_sizes_sha256": "c356b1bc6a9a32c0268b6756179646aecc21d99d00125b03e8f9cb16458fffa3",
+      "ordered_ids_sha256": "784cc3fba0a065cde3129224ee9367686b6ab562a225461b308cd06a88810576",
+      "sampled_bytes_sha256": {
+        "1": "b8900a497b6d170accc37a4db0b47ae5b4bca4e8791b3aafccc094e70a279748",
+        "15260": "e91402ec02bf98299c7e98427438bda98469b1b96694bf8c3558c1d6ef8d5a9d",
+        "7630": "5d697631575d3cc0397df717dc243d55a5008218692fd43d59c6a637b81a8613"
+      },
+      "selected": 244160,
+      "train_shards": 32,
+      "train_slices": 889014,
+      "val_rows": 64,
+      "val_sha256": "0010f20b8414841f72f14d63506dadc7c2a39c69eef839aea524890fba529daf",
+      "val_valid_targets": 1047562
+    },
+    "swallowcode-v2": {
+      "names_sizes_sha256": "9adf0071b6ee3550db04ac4bca550cdd1f439183814a260d9a3a658248d11c10",
+      "ordered_ids_sha256": "43349c0dee2de3d6afe3a2ece31b92a0d3c16d5a29ff9b66c1d09385767905d7",
+      "sampled_bytes_sha256": {
+        "1": "6d439be5e3faf512950211aaffe5aac4e5f5b3cf3b452b657a6e79f32c7fb696",
+        "15260": "23cb02a20fd46bdf5cbbc6a57ee5b02999389667ba5aa0c7de5cc243ce8adc89",
+        "7630": "9f7e3ad8cb7fed4b10c27bc86f4ccc70eb0593694fb27d4dda4be47059c1a533"
+      },
+      "selected": 244160,
+      "train_shards": 139,
+      "train_slices": 3608107,
+      "val_rows": 64,
+      "val_sha256": "d2e4e74638a682371f0ba5f4c1b95762007b2d747500d04176d9a43f80f9eb9e",
+      "val_valid_targets": 1048061
+    }
+  },
+  "steps": 15260,
+  "train_inputs": 16001269760,
+  "val_valid_targets": 4189795
+}
