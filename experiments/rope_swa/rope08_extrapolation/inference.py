@@ -71,7 +71,8 @@ def attention(self,x,attention_mask,position_embeddings,past_key_values=None,
             from flash_attn_interface import flash_attn_varlen_func
             out=flash_attn_varlen_func(q[0].transpose(0,1),k[0].transpose(0,1),v[0].transpose(0,1),
                 cu_seqlens_q=cu_seqlens,cu_seqlens_k=cu_seqlens,max_seqlen_q=x.shape[1],
-                max_seqlen_k=x.shape[1],causal=True,window_size=(window,0))[0].unsqueeze(0)
+                max_seqlen_k=x.shape[1],seqused_q=None,seqused_k=None,
+                causal=True,window_size=(window,0))[0].unsqueeze(0)
         out=out.transpose(1,2)
     elif x.is_cuda and decode and not self.use_alibi:
         from flash_attn_interface import flash_attn_varlen_func
@@ -79,7 +80,8 @@ def attention(self,x,attention_mask,position_embeddings,past_key_values=None,
         ck=torch.tensor([0,k.size(-2)],device=x.device,dtype=torch.int32)
         out=flash_attn_varlen_func(q[0].transpose(0,1),k[0].transpose(0,1),v[0].transpose(0,1),
                 cu_seqlens_q=cq,cu_seqlens_k=ck,max_seqlen_q=q.size(-2),
-                max_seqlen_k=k.size(-2),causal=True,window_size=(window,0))[0].unsqueeze(0).transpose(1,2)
+                max_seqlen_k=k.size(-2),seqused_q=None,seqused_k=None,
+                causal=True,window_size=(window,0))[0].unsqueeze(0).transpose(1,2)
     else:
         qi=torch.arange(q.size(-2),device=x.device)+k.size(-2)-q.size(-2)
         ki=torch.arange(k.size(-2),device=x.device)
