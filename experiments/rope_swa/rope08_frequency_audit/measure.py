@@ -1,5 +1,6 @@
 """Reuse the team's exact visible-pair reducer, with checkpoint-aware FP32 forwards."""
 import argparse
+from contextlib import nullcontext
 import csv
 import hashlib
 import importlib.util
@@ -45,7 +46,7 @@ def attention(q, k, v, edges, wide, bias_slopes=None, chunk=256):
     k = k.transpose(0, 1).repeat_interleave(q.size(1)//k.size(1), dim=0).unsqueeze(0)
     v = v.transpose(0, 1).repeat_interleave(q.size(1)//v.size(1), dim=0).unsqueeze(0)
     out = torch.empty_like(q)
-    with sdpa_kernel(SDPBackend.MATH):
+    with (sdpa_kernel(SDPBackend.MATH) if q.is_cuda else nullcontext()):
         for begin, end in zip(edges[:-1], edges[1:]):
             begin, end = int(begin), int(end)
             for start in range(begin, end, chunk):
