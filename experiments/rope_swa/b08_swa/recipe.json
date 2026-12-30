@@ -1,0 +1,168 @@
+{
+  "rope_mode": "B08",
+  "model": "0.8B",
+  "seed": 42,
+  "data_seed": 42,
+  "seq_len": 16384,
+  "steps": 15260,
+  "warmup": 1526,
+  "peak_lr": 0.004,
+  "min_lr": 3e-05,
+  "global_batch": 64,
+  "world_size": 8,
+  "microbatch": 2,
+  "grad_accum": 4,
+  "n_layers": 20,
+  "num_attention_heads": 24,
+  "num_key_value_heads": 4,
+  "head_dim": 128,
+  "embed_dim": 1536,
+  "inter_dim": 4096,
+  "vocab_size": 32801,
+  "rope_dim": 32,
+  "frequency_denominator": 32,
+  "rope_theta": 100000,
+  "swa_window": 512,
+  "local_layers": [
+    1,
+    2,
+    3,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    13,
+    14,
+    15,
+    17,
+    18,
+    19
+  ],
+  "alibi_layers": [
+    1,
+    2,
+    3,
+    5,
+    6,
+    7,
+    9,
+    10,
+    11,
+    13,
+    14,
+    15,
+    17,
+    18,
+    19
+  ],
+  "local_active_pairs": [
+    [
+      0,
+      16
+    ],
+    [
+      1,
+      17
+    ],
+    [
+      2,
+      18
+    ],
+    [
+      3,
+      19
+    ],
+    [
+      4,
+      20
+    ],
+    [
+      5,
+      21
+    ],
+    [
+      6,
+      22
+    ],
+    [
+      7,
+      23
+    ]
+  ],
+  "rope_dim_by_layer": [
+    16,
+    16,
+    16,
+    32,
+    16,
+    16,
+    16,
+    32,
+    16,
+    16,
+    16,
+    32,
+    16,
+    16,
+    16,
+    32,
+    16,
+    16,
+    16,
+    32
+  ],
+  "initial_slopes": [
+    0.7071067690849304,
+    0.5,
+    0.3535533845424652,
+    0.25,
+    0.1767766922712326,
+    0.125,
+    0.0883883461356163,
+    0.0625,
+    0.04419417306780815,
+    0.03125,
+    0.022097086533904076,
+    0.015625,
+    0.011048543266952038,
+    0.0078125,
+    0.005524271633476019,
+    0.00390625,
+    0.8408964276313782,
+    0.5946035385131836,
+    0.4204482138156891,
+    0.2973017692565918,
+    0.21022410690784454,
+    0.1486508846282959,
+    0.10511205345392227,
+    0.07432544231414795
+  ],
+  "bias_parameters": [
+    "log_slope_ratio"
+  ],
+  "bias_init": 0.0,
+  "bias_optimizer": "AdamW zero decay",
+  "bias_units": "logits after qk/sqrt(128)",
+  "bias_shape": [
+    15,
+    24,
+    1
+  ],
+  "kernel": "packed FlexAttention Triton local, FA3 global",
+  "adamw_betas": [
+    0.9,
+    0.95
+  ],
+  "adamw_eps": 1e-08,
+  "weight_decay": 0.1,
+  "muon": "moonlight-pe8",
+  "momentum": 0.95,
+  "clip": 1.0,
+  "mixed_precision": "BF16 FP32 masters",
+  "validation_every": 200,
+  "data_format": "course-llm-pretrain",
+  "eod_id": 32770,
+  "total_input_tokens": 16001269760
+}

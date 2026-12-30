@@ -8,6 +8,7 @@
 
 | 问题 | 主要入口 |
 |---|---|
+| 如何加速 0.8B 中可学习 ALiBi 的反向传播？ | [B 组说明与实测](b08_swa/) · [Triton 算子](b08_swa/continuation/train/linear_reduce.py) · [四微批复测](b08_swa/benchmark_4x.py) |
 | 如何从旋转前的 Q、K 估计振幅、峰位和相位一致性？ | [0.1B 采样与统计](src/) · [0.8B 采样](rope08/collect.py) · [导出](rope08/export.py) |
 | 主频怎样随局部注意力窗口变化？ | [窗口扫描](window_sweep/) · [加密扫描](dense_swa/) · [适应性分析](adaptation/) |
 | 只保留部分频率、删除第 7 和 8 对或改变缩放会怎样？ | [稀疏频率](sparse_swa/) · [删除频率](drop78/) · [分开缩放](partial_scale/) |
