@@ -23,7 +23,11 @@ def main():
     args.ruler=args.ruler.resolve()
     args.output=args.output.resolve()
     expected="db43f92ff634bbce1c33d1fb15858aec4bba509a"
-    actual=subprocess.check_output(["git","-C",str(args.ruler),"rev-parse","HEAD"],text=True).strip()
+    revision=args.ruler/"PINNED_REVISION"
+    actual=(revision.read_text().strip() if revision.exists() else
+            subprocess.check_output(["git","-C",str(args.ruler),"rev-parse","HEAD"],text=True).strip())
+    if revision.exists():
+        subprocess.run(["sha256sum","-c","SOURCE_SHA256"],cwd=args.ruler,check=True)
     if actual!=expected:raise ValueError("Official RULER revision differs")
     args.output.mkdir(parents=True,exist_ok=True)
     plan=dict(ruler_commit=actual,baseline=BASELINE,alibi=ALIBI,
