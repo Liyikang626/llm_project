@@ -104,14 +104,16 @@ def load(kind, checkpoint, device):
         assert str(state["training_config"]["runtime"]["slurm_job_id"]) == "36618"
     weights = {k.replace(".attn.gate.", ".attn.g_proj."): v for k, v in state["model"].items()}
     assert len(weights) == 243 and sum(w.numel() for w in weights.values()) == 792892928
-    assert all(w.dtype == torch.float32 for w in weights.values())
+    assert all(w.dtype in (torch.float32, torch.bfloat16, torch.float16) for w in weights.values())
     with torch.device("meta"):
         net = team.ref.Transformer(team.ARGS)
     net.load_state_dict(weights, strict=True, assign=True)
     net.rotary_emb = team.ref.RotaryEmbedding(32, 100000)
     if kind == "yarn4":
         net.rotary_emb = yarn.YaRN(net.rotary_emb, factor=4.)
-    return net.to(device).eval()
+    net._checkpoint_dtype_counts = {str(dtype): sum(w.dtype == dtype for w in weights.values())
+                                    for dtype in set(w.dtype for w in weights.values())}
+    return net.to(device=device, dtype=torch.float32).eval()
 
 
 @torch.inference_mode()

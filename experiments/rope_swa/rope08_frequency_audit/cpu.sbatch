@@ -21,6 +21,8 @@ export CUDA_VISIBLE_DEVICES=""
 sha256sum -c cpu.sha256
 test "$(git rev-parse HEAD)" = "$(cat submitted_commit.txt)"
 c++ -O3 -std=c++17 -fPIC -shared -fopenmp ../rope08/reduce.cpp -o reduce.so
-python -Bu cpu_measure.py --output "runs/$SLURM_JOB_ID"
+args=()
+if [[ -n ${RESUME_FROM:-} ]]; then args+=(--resume-from "$RESUME_FROM"); fi
+python -Bu cpu_measure.py --output "runs/$SLURM_JOB_ID" "${args[@]}"
 test -s "runs/$SLURM_JOB_ID/completed.json"
 echo "DONE CPU $(date -Is)"

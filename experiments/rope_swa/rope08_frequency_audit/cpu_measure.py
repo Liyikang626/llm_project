@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import time
 
@@ -38,6 +39,7 @@ def worker(output):
         info = dict(kind=kind, checkpoint=checkpoint, checkpoint_sha256=digest,
                     theta=net.rotary_emb.inv_freq.numpy().astype(float).tolist(),
                     mscale=getattr(net.rotary_emb, "mscale", 1.),
+                    checkpoint_source_dtypes=net._checkpoint_dtype_counts,
                     qk_precision="CPU FP32, no GPU", accumulation="FP64 exact visible-pair rolling reducer",
                     global_layers=[4,8,12,16,20], swa_max_distance=512,
                     coefficient_definition="C from QK-Norm-before-RoPE; C_effective=mscale^2*C; C_logit=C_effective/sqrt(128)",
@@ -47,6 +49,13 @@ def worker(output):
         (out/"pairs.json").write_text(json.dumps([{k:v for k,v in r.items() if not k.endswith("_context")} for r in pairs]))
     for j in range(shard, 32, 8):
         source, row = audit.team.schedule()[j]
+        existing = out/f"row_{j:03d}.npz"
+        if existing.exists():
+            with np.load(existing, allow_pickle=False) as prior:
+                assert str(prior["source"]) == source and int(prior["row"]) == row
+                assert prior["sums"].shape == (20,24,304) and np.isfinite(prior["sums"]).all()
+            print(json.dumps(dict(worker=rank,model=kind,row_order=j,reused=True)),flush=True)
+            continue
         chosen = [r for r in pairs if r["source"] == source and r["row"] == row]
         start = time.monotonic()
         arrays = audit.forward(net, xs[source][row], chosen, kind)
@@ -59,7 +68,7 @@ def worker(output):
     (out/f"worker_{shard}.done").write_text("complete\n")
 
 
-def orchestrate(output):
+def orchestrate(output, resume_from=None):
     setup()
     output.mkdir(parents=True, exist_ok=False)
     plan = json.loads((ROOT/"plan.json").read_text())
@@ -75,6 +84,18 @@ def orchestrate(output):
     (output/"plan.json").write_text(json.dumps(plan, indent=2))
     for kind in plan["checkpoints"]:
         (output/kind).mkdir()
+    if resume_from:
+        previous = json.loads((resume_from/"plan.json").read_text())
+        assert previous["checkpoints"] == plan["checkpoints"]
+        reused = {}
+        for kind in plan["checkpoints"]:
+            reused[kind] = []
+            for file in (resume_from/kind).glob("row_*.npz"):
+                shutil.copyfile(file, output/kind/file.name)
+                reused[kind].append(file.name)
+        plan.update(resume_from=str(resume_from),reused_row_files=reused,
+                    source_row_commit=previous["commit"])
+        (output/"plan.json").write_text(json.dumps(plan,indent=2))
     import swanlab
     run = swanlab.init(workspace="liyikang24", project="llm_from_scratch",
         name="rope08-C-a-rho-cpu-"+os.environ["SLURM_JOB_ID"], mode="online", on_online_error="offline",
@@ -104,6 +125,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--worker",action="store_true")
     p.add_argument("--output",type=Path,required=True)
+    p.add_argument("--resume-from",type=Path)
     args=p.parse_args()
     with torch.inference_mode():
-        worker(args.output) if args.worker else orchestrate(args.output)
+        worker(args.output) if args.worker else orchestrate(args.output,args.resume_from)
