@@ -1,0 +1,47 @@
+{
+  "experiment": "rope01-global-half-alibi-v1",
+  "arms": [
+    "fixed",
+    "learned"
+  ],
+  "model": {
+    "vocab_size": 32801,
+    "embed_dim": 768,
+    "inter_dim": 2048,
+    "q_heads": 12,
+    "kv_heads": 4,
+    "head_dim": 128,
+    "layers": 6,
+    "rope_dim": 32,
+    "rope_theta": 100000,
+    "full_attention_layer_1based": 4,
+    "swa_window": 512
+  },
+  "global_alibi_head_ids": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "swa_alibi": false,
+  "keep_all_original_rope": true,
+  "seed": 42,
+  "data_seed": 42,
+  "seq_len": 16384,
+  "global_batch": 32,
+  "microbatch": 2,
+  "gpus_per_arm": 4,
+  "grad_accum": 4,
+  "steps": 3815,
+  "total_tokens": 2000158720,
+  "peak_lr": 0.01,
+  "min_lr": 3e-05,
+  "warmup_steps": 382,
+  "schedule": "10% warmup then linear decay",
+  "learned_slopes": "6 FP32 log multipliers, s=s0*exp(eta), eta=0; same AdamW LR, zero decay",
+  "time_limit_minutes_per_arm": 90,
+  "total_max_h100_gpu_hours": 12,
+  "checkpoint_every_steps": 500
+}
