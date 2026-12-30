@@ -1,0 +1,39 @@
+{
+  "experiment": "rope08-frequency-audit-v1",
+  "checkpoints": {
+    "original": "/home/15Cu2Plus/assignment-3/runs/2026-11-28_09:28:17/model.pt",
+    "fixed_alibi": "/home/15Cu2Plus/llm_project_rope_swa/experiments/rope_swa/rope08_fixed_alibi/runs/fixed_alibi/s42/193908/final.pt",
+    "yarn4": "/home/15Cu2Plus/assignment-3/runs/2026-11-28_09:28:17/model.pt"
+  },
+  "yarn": {
+    "factor": 4,
+    "original_max_position_embeddings": 16384,
+    "beta_fast": 32,
+    "beta_slow": 1,
+    "scope": "32 rotary coordinates in all20 layers"
+  },
+  "rows": 32,
+  "seq_len": 16384,
+  "total_input_tokens_per_model": 524288,
+  "layers": 20,
+  "q_heads": 24,
+  "kv_heads": 4,
+  "head_dim": 128,
+  "rotary_pairs": 16,
+  "precision": "FP32 forward, TF32 disabled; FP64 exact visible-pair accumulation",
+  "global_layers": [
+    4,
+    8,
+    12,
+    16,
+    20
+  ],
+  "swa_max_distance": 512,
+  "gpu_count": 1,
+  "gpu_model": "H100",
+  "time_limit_minutes": 30,
+  "max_h100_gpu_hours": 0.5,
+  "cpus": 8,
+  "mem_gib": 64,
+  "training": false
+}

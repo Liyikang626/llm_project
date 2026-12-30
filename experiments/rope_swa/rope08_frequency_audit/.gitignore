@@ -1,0 +1,6 @@
+runs/
+logs/
+reduce.so
+submitted_commit.txt
+submission.json
+__pycache__/
