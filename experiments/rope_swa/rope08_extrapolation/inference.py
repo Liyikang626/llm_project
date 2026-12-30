@@ -103,7 +103,9 @@ def attention(self,x,attention_mask,position_embeddings,past_key_values=None,
 
 def load(kind,device="cuda"):
     path=ORIGINAL if kind=="baseline36618" else ALIBI
-    state=torch.load(path,map_location="cpu",mmap=True,weights_only=True)
+    from torch.torch_version import TorchVersion
+    with torch.serialization.safe_globals([TorchVersion]):
+        state=torch.load(path,map_location="cpu",mmap=True,weights_only=True)
     if kind=="baseline36618":
         assert str(state["config"]["runtime"]["slurm_job_id"])=="36618"
     else:
